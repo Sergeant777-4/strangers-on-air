@@ -238,7 +238,8 @@ function openStart(mode) {
   wantedMode = mode || null;
   go('start');
   setTimeout(() => {
-    const next = !verified ? null : !$('adult').checked ? $('adult') : $(wantedMode === 'text' ? 'startText' : 'startVoice');
+    const m = missingStep();
+    const next = m === 'check' || m === 'locked' ? null : m === 'year' ? $('birthYear') : m === 'agree' ? $('adult') : $(wantedMode === 'text' ? 'startText' : 'startVoice');
     if (next) next.focus({ preventScroll: true });
   }, 350);
 }
@@ -273,7 +274,7 @@ renderSoundBtn();
 $('soundBtn').addEventListener('click', () => { soundOn = !soundOn; store.set('soa-sound', soundOn); renderSoundBtn(); sound('ping'); });
 $('uiLang').value = I18N.lang;
 $('uiLang').addEventListener('change', () => I18N.setLang($('uiLang').value));
-document.addEventListener('langchange', () => { renderStatic(); renderFriends(); renderHistory(); updateFilterSummary(); updateReturnPill(); if (verified) shield(t('verified'), 'ok'); });
+document.addEventListener('langchange', () => { renderStatic(); renderFriends(); renderHistory(); updateFilterSummary(); updateReturnPill(); updateStart(); if (verified) shield(t('verified'), 'ok'); });
 
 // ================= filters & profile fields =================
 function chipSet(container, selected, onChange) {
@@ -417,13 +418,36 @@ function acceptTermsIfNeeded() {
   if (me) me.termsVersion = termsVersion;
   store.set('soa-age-ok', termsVersion);
 }
+// What still stands between the person and the start buttons (null when they're ready).
+function missingStep() {
+  if (!verified) return 'check';
+  if (ageLocked()) return 'locked';
+  if (!ageOk()) return 'year';
+  if (!$('adult').checked) return 'agree';
+  return null;
+}
+// Grey buttons still react: tapping one points at the step that's missing instead of doing nothing.
+function showMissing() {
+  const m = missingStep();
+  const target = m === 'year' ? $('birthYear') : m === 'agree' ? $('adult').closest('label') : m === 'check' ? $('turnstile') : $('ageMsg');
+  updateStart();
+  if (!target) return;
+  target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+  target.classList.remove('need'); void target.offsetWidth; target.classList.add('need');
+  setTimeout(() => target.classList.remove('need'), 1800);
+  if (m === 'year') $('birthYear').focus({ preventScroll: true });
+  else if (m === 'agree') $('adult').focus({ preventScroll: true });
+  const hint = $('startHint');
+  hint.classList.remove('need'); void hint.offsetWidth; hint.classList.add('need');
+}
 function updateStart() {
-  const adult = $('adult').checked && ageOk(), ok = adult && verified;
-  $('startVoice').disabled = !ok; $('startText').disabled = !ok;
+  const adult = $('adult').checked && ageOk(), ok = adult && verified, m = missingStep();
+  for (const id of ['startVoice', 'startText']) { $(id).classList.toggle('locked', !ok); $(id).setAttribute('aria-disabled', String(!ok)); $(id).disabled = m === 'locked'; }
   $('stepCheck').className = verified ? 'done' : 'current';
   $('stepAdult').className = adult ? 'done' : verified ? 'current' : '';
   $('stepMode').className = ok ? 'current' : '';
-  $('startHint').hidden = ok;
+  $('startHint').hidden = ok || m === 'locked';
+  if (m) $('startHint').textContent = t(m === 'check' ? 'hintCheck' : m === 'year' ? 'hintYear' : 'hintAgree');
   if (ok && wantedMode && view === 'start') {
     const b = $(wantedMode === 'text' ? 'startText' : 'startVoice');
     b.classList.add('pulse-once'); setTimeout(() => b.classList.remove('pulse-once'), 1600);
@@ -937,7 +961,7 @@ function stop() {
 }
 async function startRandom(mode, e) {
   if (e) ripple(e);
-  if (!ageOk() || !$('adult').checked) { openStart(mode); return; }
+  if (missingStep()) { if (view === 'start') showMissing(); else openStart(mode); return; }
   acceptTermsIfNeeded();
   getAudioCtx();
   if (mode === 'voice') {

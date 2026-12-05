@@ -1248,3 +1248,13 @@ dialog.img-view img { display: block; max-width: min(92vw, 1100px); max-height: 
 .report-danger { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
 .danger-card { border-color: rgba(220, 38, 38, .35); }
 .danger-card h3 { color: var(--danger); }
+
+/* Start buttons before steps 1-2 are done: look switched off, but a tap points at what's missing */
+.btn.locked { opacity: .45; cursor: pointer; animation: none !important; }
+.btn.locked::before { animation: none !important; }
+.btn.locked:hover { transform: none; filter: none; }
+.need { animation: need-pulse .6s ease-in-out 3; outline: 3px solid #ff5a7a; outline-offset: 4px; border-radius: 12px; }
+.start-hint.need { outline: 0; color: #e0324f; font-weight: 600; animation: need-shake .4s ease-in-out 1; }
+@keyframes need-pulse { 50% { outline-color: transparent; } }
+@keyframes need-shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+@media (prefers-reduced-motion: reduce) { .need, .start-hint.need { animation: none; } }

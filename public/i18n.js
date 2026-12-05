@@ -116,7 +116,10 @@
     checkEyebrow: 'Security check', checkTitleA: 'Just a', checkTitleB: 'quick check',
     checkLead: "Cloudflare checks that you're a real person. It keeps bots and spammers out and only takes a second.",
     stepCheck: 'Security check', stepAdult: 'Confirm 18+', stepMode: 'Choose voice or text',
-    startHint: 'Finish steps 1 and 2 to unlock the buttons.', backHome: 'Back to home', checkFirst: 'Quick security check first.',
+    startHint: 'Finish steps 1 and 2 to unlock the buttons.',
+    hintCheck: 'Wait a moment for the security check to finish.',
+    hintYear: 'Choose the year you were born to unlock the buttons.',
+    hintAgree: 'Tick the box to agree to the Terms to unlock the buttons.', backHome: 'Back to home', checkFirst: 'Quick security check first.',
   };
 
   const fr = {
