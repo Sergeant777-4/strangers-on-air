@@ -1,130 +1,98 @@
-<!DOCTYPE html>
+﻿<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="robots" content="noindex, nofollow" />
-  <meta name="theme-color" content="#1e141c" />
-  <title>Admin · Strangers on Air</title>
-  <link rel="icon" href="logo-mark.svg" />
-  <link rel="stylesheet" href="admin.css" />
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#1e141c">
+<title>Strangers on Air Admin — Control Center</title>
+<link rel="icon" href="logo-mark.svg"><link rel="stylesheet" href="admin.css">
 </head>
 <body>
-  <!-- SIGN IN -->
-  <section id="login" class="login">
-    <div class="login-card">
-      <div class="brand dark"><img src="logo-mark.svg" width="34" height="34" alt="" /> <span>Strangers <b>on Air</b></span></div>
-      <div class="eyebrow">Admin control centre</div>
-      <h1>Sign in</h1>
-      <p class="sub">Enter the <code>ADMIN_KEY</code> you set in Render's environment settings. It's kept in this browser tab only and forgotten when you close it.</p>
-      <form id="loginForm" class="row">
-        <label for="key" class="sr">Admin key</label>
-        <input id="key" type="password" autocomplete="off" placeholder="Admin key" />
-        <button class="btn primary">Open dashboard</button>
-      </form>
-      <p id="err" class="err" role="alert"></p>
-    </div>
-  </section>
+<!-- SIGN IN -->
+<section id="login" class="login"><div class="modal">
+  <div class="brand dark"><i>✳</i> Strangers <b>on Air</b></div>
+  <div class="eyebrow">Admin control center</div>
+  <h2>Sign in</h2>
+  <p>Enter the <code>ADMIN_KEY</code> you set in Render's environment settings. It's kept in this browser tab only and forgotten when you close it.</p>
+  <form id="loginForm" class="toolbar"><label for="key" class="sr">Admin key</label><input class="search grow" id="key" type="password" autocomplete="off" placeholder="Admin key"><button class="btn primary">Open dashboard</button></form>
+  <p id="err" class="err" role="alert"></p>
+</div></section>
 
-  <div id="app" hidden>
-    <aside class="sidebar" id="sidebar">
-      <div class="brand"><img src="logo-mark.svg" width="30" height="30" alt="" /> <span>Strangers <b>on Air</b></span></div>
-      <nav class="side" aria-label="Dashboard sections">
-        <div class="nav-label">Overview</div>
-        <button data-tab="overview" class="on"><i aria-hidden="true">▦</i> Dashboard</button>
-        <button data-tab="activity"><i aria-hidden="true">▥</i> Activity</button>
-        <div class="nav-label">User management</div>
-        <button data-tab="users"><i aria-hidden="true">♙</i> Users</button>
-        <button data-tab="reports"><i aria-hidden="true">⚑</i> Reports <b class="badge" id="badgeReports" hidden>0</b></button>
-        <button data-tab="bans"><i aria-hidden="true">⊘</i> Bans <b class="badge soft" id="badgeBans" hidden>0</b></button>
-        <div class="nav-label">Support</div>
-        <button data-tab="messages"><i aria-hidden="true">✉</i> Messages</button>
-      </nav>
-      <div class="me"><div class="avatar">A</div><div><b>Administrator</b><small>Signed in with key</small></div></div>
-    </aside>
+<div id="app" hidden>
+<aside class="sidebar" id="sidebar">
+ <div class="brand"><i>✳</i> Strangers <b>on Air</b></div>
+ <div class="nav-label">OVERVIEW</div><nav class="nav">
+ <button class="active" data-page="dashboard">▦ Dashboard</button><button data-page="analytics">▥ Analytics</button></nav>
+ <div class="nav-label">USER MANAGEMENT</div><nav class="nav">
+ <button data-page="users">♙ All users</button><button data-page="banned">⊘ Banned / suspended <span class="count soft" id="banCount" hidden>0</span></button><button data-page="reports">⚑ Reports &amp; moderation <span class="count" id="reportCount" hidden>0</span></button><button data-page="support">✉ Support messages</button></nav>
+ <div class="nav-label">LIVE OPERATIONS</div><nav class="nav">
+ <button data-page="live">◉ Live activity</button></nav>
+ <div class="nav-label">SYSTEM</div><nav class="nav">
+ <button data-page="system">⚙ System health</button></nav>
+ <div class="admin"><div class="avatar">A</div><div><b>Administrator</b><small>Signed in with key</small></div></div>
+</aside>
+<main class="main"><header class="top"><div class="row"><button class="btn line mobilemenu" id="menu" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">☰</button><div class="crumb"><span class="site">Strangers on Air / </span><strong id="crumb">Dashboard</strong></div></div><div class="row"><span class="online" id="liveDot">● SYSTEM ONLINE</span><button class="btn line" id="bell" title="Reports">♧</button><button class="btn line" id="logout">Log out</button><div class="avatar">A</div></div></header>
+<div class="wrap">
 
-    <div class="main">
-      <header class="top">
-        <div class="row">
-          <button class="btn line menu" id="menu" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">☰</button>
-          <div class="crumb"><span class="crumb-site">Strangers on Air / </span><strong id="crumb">Dashboard</strong></div>
-        </div>
-        <div class="row">
-          <span class="online" id="liveDot" hidden><i></i> LIVE</span>
-          <button id="logout" class="btn line" hidden>Log out</button>
-        </div>
-      </header>
+<!-- DASHBOARD -->
+<section class="page active" id="page-dashboard"><div class="head"><div><div class="eyebrow">Platform overview</div><h1 id="greet">Hello, Admin.</h1><p>Here's what's happening across Strangers on Air right now. <span id="updated"></span></p></div><button class="btn primary" id="refreshDash">↻ Refresh</button></div>
+<div class="stats" id="kpis"></div>
+<div class="grid two">
+ <div class="panel"><div class="panel-head"><div><div class="panel-title">Platform activity</div><div class="sub" id="actSub">Voice calls and text chats · last 7 days</div></div><select class="select" id="actRange" aria-label="Time range"><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option></select></div><div id="actChart"></div><div class="legend"><i></i>Voice calls <i class="sand"></i>Text chats</div></div>
+ <div class="panel"><div class="panel-head"><div><div class="panel-title">Live platform health</div><div class="sub">What's set up and what still needs you</div></div><span class="badge" id="healthBadge">…</span></div><div id="healthMini"></div><button class="btn soft wide" data-go="system">Open system health</button></div>
+</div>
+<div class="grid two">
+ <div class="panel"><div class="panel-head"><div><div class="panel-title">Recent activity</div><div class="sub">Latest accounts, reports, bans and messages</div></div><button class="btn soft" data-go="users">View users</button></div><div id="recent"></div></div>
+ <div class="panel"><div class="panel-head"><div><div class="panel-title">Moderation queue</div><div class="sub">Reports awaiting review</div></div><button class="btn soft" data-go="reports">Open queue</button></div><div id="queue"></div></div>
+</div></section>
 
-      <main class="wrap">
-        <!-- OVERVIEW -->
-        <section class="tab" id="tab-overview">
-          <div class="head"><div><div class="eyebrow">Platform overview</div><h1 id="greet">Hello, Admin.</h1><p class="sub">Here's what's happening on Strangers on Air right now. <span id="updated"></span></p></div></div>
-          <div class="kpis" id="kpis"></div>
-          <div class="grid2">
-            <div class="panel">
-              <div class="panel-head"><div><div class="panel-title">System health</div><div class="sub">What's set up and what still needs your attention</div></div></div>
-              <ul class="health" id="health"></ul>
-            </div>
-            <div class="panel">
-              <div class="panel-head"><div><div class="panel-title">Server</div><div class="sub">The machine running the site</div></div></div>
-              <dl class="facts" id="server"></dl>
-            </div>
-          </div>
-          <div class="panel">
-            <div class="panel-head"><div><div class="panel-title">Calls happening now</div><div class="sub">Who is talking to whom, and for how long</div></div></div>
-            <div class="scroll"><table><thead><tr><th>Type</th><th>Person A</th><th>Person B</th><th>Length</th><th></th></tr></thead><tbody id="sessions"></tbody></table></div>
-          </div>
-        </section>
+<!-- ANALYTICS -->
+<section class="page" id="page-analytics"><div class="head"><div><div class="eyebrow">Insights &amp; performance</div><h1>Analytics</h1><p id="statsNote">Understand growth, use and safety over time.</p></div><select class="select" id="rangeFilter" aria-label="Time range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></div>
+<div class="stats" id="anaStats"></div>
+<div class="grid two" id="charts"></div>
+<div class="panel"><div class="panel-head"><div><div class="panel-title">Day by day</div><div class="sub">The same numbers as a table</div></div><button class="btn line" id="tableToggle" aria-expanded="false">Show table</button></div><div id="statsTable" hidden></div></div>
+</section>
 
-        <!-- ACTIVITY -->
-        <section class="tab" id="tab-activity" hidden>
-          <div class="head"><div><div class="eyebrow">Insights</div><h1>Activity</h1><p class="sub" id="statsNote"></p></div>
-            <div class="chips" id="rangeFilter" role="group" aria-label="Time range">
-              <button data-d="7">7 days</button><button data-d="30" class="on">30 days</button><button data-d="90">90 days</button>
-            </div>
-          </div>
-          <div class="charts" id="charts"></div>
-          <div class="panel"><button class="btn line" id="tableToggle" aria-expanded="false">Show as table</button><div id="statsTable" hidden></div></div>
-        </section>
+<!-- ALL USERS -->
+<section class="page" id="page-users"><div class="head"><div><div class="eyebrow">User management</div><h1>All users</h1><p>Search, review and manage Strangers on Air accounts.</p></div><button class="btn primary" id="usersRefresh">↻ Refresh</button></div>
+<div class="panel" id="usersPanel"><form class="toolbar" id="userForm"><label for="userQ" class="sr">Search</label><input class="search" id="userQ" placeholder="Search username, ID or IP address" autocomplete="off"><select class="select" id="userFilter" aria-label="Status"><option value="">All statuses</option><option value="online">Online</option><option value="offline">Offline</option><option value="banned">Banned</option></select><button class="btn line">Search</button></form>
+<p id="userErr" class="err" role="alert"></p>
+<div class="tablewrap"><table><thead><tr><th>User</th><th>Joined</th><th>Last active</th><th>Last IP</th><th>Status</th><th>Actions</th></tr></thead><tbody id="usersBody"></tbody></table></div><p class="sub" id="usersNote"></p></div>
+<div id="userView"></div>
+</section>
 
-        <!-- USERS -->
-        <section class="tab" id="tab-users" hidden>
-          <div class="head"><div><div class="eyebrow">User management</div><h1>Users</h1><p class="sub">Look up an account by username, account ID or IP address.</p></div></div>
-          <form id="userForm" class="panel row">
-            <label for="userQ" class="sr">Username, account ID or IP address</label>
-            <input id="userQ" placeholder="Username, account ID or IP address" autocomplete="off" />
-            <button class="btn primary">Look up</button>
-          </form>
-          <p id="userErr" class="err" role="alert"></p>
-          <div id="userView"></div>
-        </section>
+<!-- BANNED -->
+<section class="page" id="page-banned"><div class="head"><div><div class="eyebrow">User management</div><h1>Banned &amp; suspended</h1><p>Review restrictions, how long they last, and lift them.</p></div></div>
+<div class="panel"><div class="toolbar"><input class="search" id="banSearch" placeholder="Search restricted accounts" aria-label="Search restricted accounts"><select class="select" id="banFilter" aria-label="Restriction"><option value="">All restrictions</option><option value="temp">Temporary</option><option value="perm">Permanent</option></select></div>
+<div class="tablewrap"><table><thead><tr><th>User</th><th>Reason</th><th>Restriction</th><th>Expires</th><th>Action</th></tr></thead><tbody id="bans"></tbody></table></div></div></section>
 
-        <!-- REPORTS -->
-        <section class="tab" id="tab-reports" hidden>
-          <div class="head"><div><div class="eyebrow">Trust &amp; safety</div><h1>Reports</h1><p class="sub">Threats and underage reports are marked in red. Banning ends the person's current call straight away.</p></div>
-            <div class="chips" id="reportFilter" role="group" aria-label="Show">
-              <button data-f="open" class="on">Open</button><button data-f="handled">Handled</button><button data-f="dismissed">Dismissed</button><button data-f="all">All</button>
-            </div>
-          </div>
-          <div class="panel"><div class="scroll"><table><thead><tr><th>When</th><th>Reported</th><th>Reason</th><th>By</th><th>Details</th><th>Actions</th></tr></thead><tbody id="reports"></tbody></table></div></div>
-        </section>
+<!-- REPORTS -->
+<section class="page" id="page-reports"><div class="head"><div><div class="eyebrow">Trust &amp; safety</div><h1>Reports &amp; moderation</h1><p>Review reports, decide, and protect the community. Banning ends the person's call straight away.</p></div><button class="btn primary" id="rulesBtn">Guidelines</button></div>
+<div class="stats" id="repStats"></div>
+<div class="panel"><div class="toolbar"><input class="search" id="repSearch" placeholder="Search report ID or user" aria-label="Search reports"><select class="select" id="repCat" aria-label="Category"><option value="">All categories</option><option value="harassment">Harassment</option><option value="threats">Threats</option><option value="sexual">Sexual content</option><option value="underage">Underage</option><option value="personal">Personal info</option><option value="selfharm">Self-harm</option><option value="spam">Spam</option><option value="other">Other</option></select><select class="select" id="repStatus" aria-label="Status"><option value="open">Pending</option><option value="all">All statuses</option><option value="handled">Handled</option><option value="dismissed">Dismissed</option></select></div>
+<div class="tablewrap"><table><thead><tr><th>Report</th><th>Reported user</th><th>Category</th><th>Submitted</th><th>Priority</th><th>Status</th><th>Action</th></tr></thead><tbody id="reports"></tbody></table></div>
+<div class="notice">Decide from the report evidence and the site's rules. The messages shown are what the reporter sent with the report; voice calls are never recorded.</div></div></section>
 
-        <!-- BANS -->
-        <section class="tab" id="tab-bans" hidden>
-          <div class="head"><div><div class="eyebrow">User management</div><h1>Active bans</h1><p class="sub">Everyone who can't talk to anyone right now, and until when.</p></div></div>
-          <div class="panel"><div class="scroll"><table><thead><tr><th>Account</th><th>Until</th><th>Reason</th><th></th></tr></thead><tbody id="bans"></tbody></table></div></div>
-        </section>
+<!-- SUPPORT -->
+<section class="page" id="page-support"><div class="head"><div><div class="eyebrow">Help desk</div><h1>Support messages</h1><p>Questions, ideas, bug reports and safety messages from the contact form.</p></div></div>
+<div class="panel"><div class="toolbar"><input class="search" id="msgSearch" placeholder="Search message or sender" aria-label="Search messages"><select class="select" id="msgTopic" aria-label="Topic"><option value="">All topics</option><option value="safety">Safety</option><option value="question">Question</option><option value="idea">Idea</option><option value="bug">Bug</option><option value="other">Other</option></select></div>
+<div class="tablewrap"><table><thead><tr><th>Ticket</th><th>Topic</th><th>From</th><th>Message</th><th>Created</th><th>Action</th></tr></thead><tbody id="contacts"></tbody></table></div></div></section>
 
-        <!-- MESSAGES -->
-        <section class="tab" id="tab-messages" hidden>
-          <div class="head"><div><div class="eyebrow">Help desk</div><h1>Contact messages</h1><p class="sub">Messages sent through the site's contact form.</p></div></div>
-          <div class="panel"><div class="scroll"><table><thead><tr><th>When</th><th>Topic</th><th>From</th><th>Message</th></tr></thead><tbody id="contacts"></tbody></table></div></div>
-        </section>
-      </main>
-    </div>
-  </div>
+<!-- LIVE -->
+<section class="page" id="page-live"><div class="head"><div><div class="eyebrow">Live operations</div><h1>Live activity</h1><p>Who is online and talking right now. Updates every 5 seconds.</p></div><span class="badge green">● Live data</span></div>
+<div class="stats" id="liveStats"></div>
+<div class="panel"><div class="panel-head"><div><div class="panel-title">Calls happening now</div><div class="sub">Who is talking to whom. No conversation content is shown.</div></div><button class="btn line" id="liveRefresh">↻ Refresh</button></div>
+<div class="tablewrap"><table><thead><tr><th>Session</th><th>Mode</th><th>Person A</th><th>Person B</th><th>Duration</th><th>Status</th><th>Action</th></tr></thead><tbody id="sessions"></tbody></table></div></div></section>
 
-  <div class="tip" id="tip" role="tooltip" hidden></div>
-  <script src="admin.js"></script>
-</body>
-</html>
+<!-- SYSTEM -->
+<section class="page" id="page-system"><div class="head"><div><div class="eyebrow">System</div><h1>System health</h1><p>The services the site depends on, and what each one still needs.</p></div></div>
+<div class="grid two"><div class="panel"><div class="panel-title">Services</div><div class="sub">Set these in Render → your service → Environment</div><div id="health"></div></div>
+<div class="panel"><div class="panel-title">Server</div><div class="sub">The machine running the site</div><div id="server"></div><div class="notice">On Render's free plan the server sleeps when nobody visits and restarts often. Without a database, everything saved is lost at each restart.</div></div></div></section>
+
+</div></main>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="modalbg" id="modal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Confirm</h2><div id="modalBody"></div><div class="modalactions" id="modalActions"></div></div></div>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<script src="admin.js"></script>
+</body></html>

@@ -212,6 +212,14 @@ async function handleAdmin(req, res) {
       const from = new Date(Date.now() - (days - 1) * DAY).toISOString().slice(0, 10);
       return json(200, { days, from, rows: await db.statsSince(from) });
     }
+    if (req.method === 'GET' && route === '/admin/api/users') {
+      const sp = new URL(req.url, 'http://x').searchParams;
+      const list = await db.listUsers(String(sp.get('q') || '').trim().replace(/^@/, '').slice(0, 60), 150);
+      const [ips, banList] = await Promise.all([db.lastIps(list.map((u) => u.id)), db.listBans()]);
+      const banned = new Map(banList.map((b) => [b.user_id, b]));
+      return json(200, { users: list.map((u) => ({ id: u.id, username: u.username, avatar: u.avatar, createdAt: u.createdAt, lastSeen: u.lastSeen,
+        ip: ips[u.id] || '', online: online.has(u.id), ban: banned.get(u.id) || null })) });
+    }
     if (req.method === 'GET' && route === '/admin/api/user') {
       const qy = String(new URL(req.url, 'http://x').searchParams.get('q') || '').trim().replace(/^@/, '').slice(0, 60);
       if (!qy) return json(400, { error: 'Type a username, account ID or IP address.' });

@@ -141,6 +141,12 @@ function jsonStore(file) {
       const r = d.reports.find((x) => x.id === id); if (r) { r.status = status; r.handled_at = Date.now(); save(); }
     },
     async adminUser(id) { return adminUser(byId(id)); },
+    // Newest-active accounts first, optionally filtered by username or ID.
+    async listUsers(search = '', limit = 100) {
+      const s = String(search).toLowerCase();
+      return d.users.filter((u) => !s || (u.username || '').toLowerCase().includes(s) || u.id.toLowerCase().includes(s))
+        .sort((a, b) => (b.last_seen || 0) - (a.last_seen || 0)).slice(0, limit).map(adminUser);
+    },
     async reportsAbout(id) { return d.reports.filter((r) => r.reported === id).reverse(); },
     async reportsMadeCount(id) { return d.reports.filter((r) => r.reporter === id).length; },
     async newUsersSince(ts) { return d.users.filter((u) => (u.created_at || 0) >= ts).length; },
@@ -315,6 +321,11 @@ function pgStore(url) {
       await q('update reports set status=$1, handled_at=$2 where id=$3', [status, Date.now(), id]);
     },
     async adminUser(id) { const r = await q('select * from users where id=$1', [id]); return r.rows[0] ? adminUser({ ...r.rows[0], interests: r.rows[0].interests || [] }) : null; },
+    async listUsers(search = '', limit = 100) {
+      const s = '%' + String(search).replace(/[%_\\]/g, (c) => '\\' + c) + '%';
+      const r = await q(`select * from users where ($1 = '%%' or username ilike $1 or id ilike $1) order by last_seen desc nulls last limit $2`, [s, limit]);
+      return r.rows.map((x) => adminUser({ ...x, interests: x.interests || [] }));
+    },
     async reportsAbout(id) {
       const r = await q('select * from reports where reported=$1 order by id desc limit 100', [id]);
       return r.rows.map((x) => ({ ...x, id: Number(x.id), ts: Number(x.ts) }));
