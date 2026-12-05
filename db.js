@@ -121,6 +121,7 @@ function jsonStore(file) {
       d.blocks = d.blocks.filter((b) => b.blocker !== id && b.blocked !== id);
       for (const r of d.reports) if (r.reporter === id) r.reporter = 'deleted-account';
       d.contacts = (d.contacts || []).filter((c) => c.userId !== id);
+      d.ips = (d.ips || []).filter((x) => x.user_id !== id);
       save();
     },
     // --- admin dashboard ---
@@ -143,9 +144,24 @@ function jsonStore(file) {
     async reportsAbout(id) { return d.reports.filter((r) => r.reported === id).reverse(); },
     async reportsMadeCount(id) { return d.reports.filter((r) => r.reporter === id).length; },
     async newUsersSince(ts) { return d.users.filter((u) => (u.created_at || 0) >= ts).length; },
+    // IP addresses each account connected from (admin only; kept 12 months, removed with the account).
+    async recordIp(userId, ip) {
+      if (!ip) return; d.ips = d.ips || [];
+      const row = d.ips.find((x) => x.user_id === userId && x.ip === ip);
+      if (row) row.last = Date.now(); else d.ips.push({ user_id: userId, ip, first: Date.now(), last: Date.now() });
+      save();
+    },
+    async ipsOf(userId) { return (d.ips || []).filter((x) => x.user_id === userId).sort((a, b) => b.last - a.last).slice(0, 50); },
+    async usersOnIp(ip) { return [...new Set((d.ips || []).filter((x) => x.ip === ip).sort((a, b) => b.last - a.last).map((x) => x.user_id))].slice(0, 100); },
+    async lastIps(ids) {
+      const out = {};
+      for (const x of d.ips || []) if (ids.includes(x.user_id) && (!out[x.user_id] || x.last > out[x.user_id].last)) out[x.user_id] = x;
+      return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.ip]));
+    },
 
-    // Retention: reports and contact messages are kept for 12 months.
+    // Retention: reports, contact messages and IP records are kept for 12 months.
     async purgeOld(before) {
+      d.ips = (d.ips || []).filter((x) => x.last >= before);
       d.reports = d.reports.filter((r) => r.ts >= before);
       d.contacts = (d.contacts || []).filter((c) => c.ts >= before);
       d.bans = (d.bans || []).filter((b) => b.until > Date.now());
@@ -183,6 +199,8 @@ function pgStore(url) {
         alter table reports add column if not exists handled_at bigint;
         create table if not exists daily_stats (day text primary key, calls int default 0, voice int default 0, text_chats int default 0,
           reports int default 0, bans int default 0, new_users int default 0, peak_online int default 0);
+        create table if not exists user_ips (user_id text, ip text, first bigint, last bigint, primary key (user_id, ip));
+        create index if not exists user_ips_ip on user_ips (ip);
       `);
     },
     async createUser(defaults) {
@@ -278,6 +296,7 @@ function pgStore(url) {
       await q('delete from blocks where blocker=$1 or blocked=$1', [id]);
       await q("update reports set reporter='deleted-account' where reporter=$1", [id]);
       await q('delete from contacts where user_id=$1', [id]);
+      await q('delete from user_ips where user_id=$1', [id]);
       await q('delete from users where id=$1', [id]);
     },
     // --- admin dashboard ---
@@ -302,8 +321,24 @@ function pgStore(url) {
     },
     async reportsMadeCount(id) { const r = await q('select count(*)::int as n from reports where reporter=$1', [id]); return r.rows[0].n; },
     async newUsersSince(ts) { const r = await q('select count(*)::int as n from users where created_at >= $1', [ts]); return r.rows[0].n; },
+    async recordIp(userId, ip) {
+      if (!ip) return; const now = Date.now();
+      await q(`insert into user_ips (user_id, ip, first, last) values ($1,$2,$3,$3)
+        on conflict (user_id, ip) do update set last=excluded.last`, [userId, ip, now]);
+    },
+    async ipsOf(userId) {
+      const r = await q('select ip, first, last from user_ips where user_id=$1 order by last desc limit 50', [userId]);
+      return r.rows.map((x) => ({ ip: x.ip, first: Number(x.first), last: Number(x.last) }));
+    },
+    async usersOnIp(ip) { const r = await q('select user_id from user_ips where ip=$1 order by last desc limit 100', [ip]); return r.rows.map((x) => x.user_id); },
+    async lastIps(ids) {
+      if (!ids.length) return {};
+      const r = await q('select distinct on (user_id) user_id, ip from user_ips where user_id = any($1) order by user_id, last desc', [ids]);
+      return Object.fromEntries(r.rows.map((x) => [x.user_id, x.ip]));
+    },
 
     async purgeOld(before) {
+      await q('delete from user_ips where last < $1', [before]);
       await q('delete from reports where ts < $1', [before]);
       await q('delete from contacts where ts < $1', [before]);
       await q('delete from bans where until <= $1', [Date.now()]);

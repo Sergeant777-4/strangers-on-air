@@ -161,7 +161,8 @@ async function handleAdmin(req, res) {
     if (req.method === 'GET' && route === '/admin/api/overview') {
       const [reports, contacts, banList] = await Promise.all([db.listReports(300), db.listContacts(100), db.listBans()]);
       const ids = [...new Set(reports.flatMap((r) => [r.reporter, r.reported]).concat(banList.map((b) => b.user_id)))].filter((x) => x && x !== 'deleted-account');
-      const users = Object.fromEntries((await db.users(ids)).map((u) => [u.id, { username: u.username, avatar: u.avatar }]));
+      const ips = await db.lastIps(ids);
+      const users = Object.fromEntries((await db.users(ids)).map((u) => [u.id, { username: u.username, avatar: u.avatar, ip: ips[u.id] || '' }]));
       return json(200, { reports, contacts, bans: banList, users, online: [...online.keys()] });
     }
     if (req.method === 'POST' && (route === '/admin/api/ban' || route === '/admin/api/unban')) {
@@ -181,7 +182,7 @@ async function handleAdmin(req, res) {
         if (!p || seen.has(c.id) || !c.user || !p.user) continue;
         seen.add(c.id); seen.add(p.id);
         sessions.push({ mode: c.sessionMode, kind: c.sessionKind, since: c.sessionStart || 0,
-          a: { id: c.user.id, nick: displayName(c), avatar: c.user.avatar }, b: { id: p.user.id, nick: displayName(p), avatar: p.user.avatar } });
+          a: { id: c.user.id, nick: displayName(c), avatar: c.user.avatar, ip: c.ip }, b: { id: p.user.id, nick: displayName(p), avatar: p.user.avatar, ip: p.ip } });
       }
       sessions.sort((x, y) => x.since - y.since);
       let dbOk = true, dbMs = 0;
@@ -213,14 +214,32 @@ async function handleAdmin(req, res) {
     }
     if (req.method === 'GET' && route === '/admin/api/user') {
       const qy = String(new URL(req.url, 'http://x').searchParams.get('q') || '').trim().replace(/^@/, '').slice(0, 60);
-      if (!qy) return json(400, { error: 'Type a username or account ID.' });
+      if (!qy) return json(400, { error: 'Type a username, account ID or IP address.' });
+      // Who is behind accounts on an IP address: list them (one account → open it directly).
+      const accountsOn = async (ip) => {
+        const ids = await db.usersOnIp(ip);
+        const [list, bansAll] = [await db.users(ids), await db.listBans()];
+        const banned = new Set(bansAll.map((b) => b.user_id));
+        return ids.map((id) => list.find((x) => x.id === id)).filter(Boolean)
+          .map((x) => ({ id: x.id, username: x.username, avatar: x.avatar, online: online.has(x.id), banned: banned.has(x.id) }));
+      };
+      if (/^[0-9a-f:.]+$/i.test(qy) && (qy.includes('.') || qy.includes(':')) && qy.length >= 3) {
+        const accounts = await accountsOn(qy);
+        if (!accounts.length) return json(404, { error: 'No account has used this IP address.' });
+        return json(200, { ip: qy, accounts });
+      }
       const u = (await db.adminUser(qy)) || (await db.userByName(qy).then((x) => x && db.adminUser(x.id)));
       if (!u) return json(404, { error: 'No account found.' });
-      const [reports, madeCount, ban, friends] = await Promise.all([db.reportsAbout(u.id), db.reportsMadeCount(u.id), db.getBan(u.id), db.friendships(u.id)]);
+      const [reports, madeCount, ban, friends, ips] = await Promise.all([db.reportsAbout(u.id), db.reportsMadeCount(u.id), db.getBan(u.id), db.friendships(u.id), db.ipsOf(u.id)]);
       const conns = [...(online.get(u.id) || [])].map((id) => clients.get(id)).filter(Boolean);
       const inCall = conns.find((c) => c.partner);
+      const nowIps = new Set(conns.map((c) => c.ip));
+      // Other accounts seen on the same IP addresses (possible second accounts, or just a shared network).
+      const others = new Map();
+      for (const row of ips.slice(0, 5)) for (const a of await accountsOn(row.ip)) if (a.id !== u.id && !others.has(a.id)) others.set(a.id, { ...a, ip: row.ip });
       return json(200, {
         user: u, ban, reports, reportsMade: madeCount, friends: friends.filter((f) => f.status === 'accepted').length,
+        ips: ips.map((x) => ({ ...x, now: nowIps.has(x.ip) })), sameIp: [...others.values()].slice(0, 30),
         online: conns.length > 0, connections: conns.length, searching: conns.some((c) => queues.voice.includes(c.id) || queues.text.includes(c.id)),
         inCall: inCall ? { mode: inCall.sessionMode, kind: inCall.sessionKind, since: inCall.sessionStart, with: partnerOf(inCall) && displayName(partnerOf(inCall)) } : null,
       });
@@ -541,6 +560,7 @@ async function handle(c, m) {
       db.bumpStat('new_users').catch(() => {});
     }
     c.user = user;
+    db.recordIp(user.id, c.ip).catch(() => {}); // shown only in the admin dashboard
     const ban = await db.getBan(user.id);
     if (ban) bans.set(user.id, ban.until);
     c.blocks = new Set(await db.blocks(user.id));

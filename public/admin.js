@@ -37,7 +37,14 @@ function whoLink(users, id) {
   const u = (users && users[id]) || {};
   const b = btn((u.avatar ? u.avatar + ' ' : '') + (u.username ? '@' + u.username : 'account'), () => openUser(id), 'who');
   wrap.append(b, el('div', id, 'id'));
+  if (u.ip) wrap.append(ipLink(u.ip));
   return wrap;
+}
+// An IP address you can click to see every account that used it.
+function ipLink(ip) {
+  const b = btn('IP ' + ip, () => openUser(ip), 'ip');
+  b.title = 'Show every account that used this IP address';
+  return b;
 }
 
 // ---------- actions (each asks first) ----------
@@ -114,7 +121,7 @@ async function loadOverview() {
   if (!d.sessions.length) emptyRow(tb, 5, 'No calls right now.');
   for (const s of d.sessions) {
     const tr = el('tr');
-    const users = { [s.a.id]: { avatar: s.a.avatar, username: s.a.nick }, [s.b.id]: { avatar: s.b.avatar, username: s.b.nick } };
+    const users = { [s.a.id]: { avatar: s.a.avatar, username: s.a.nick, ip: s.a.ip }, [s.b.id]: { avatar: s.b.avatar, username: s.b.nick, ip: s.b.ip } };
     const act = el('td'); const box = el('div', null, 'actions');
     box.append(btn('End call', () => endCall(s.a.id)));
     act.append(box);
@@ -172,6 +179,7 @@ async function loadUser(q) {
   $('userErr').textContent = '';
   let d;
   try { d = await api('user?q=' + encodeURIComponent(q)); } catch (e) { $('userErr').textContent = e.message; $('userView').replaceChildren(); return; }
+  if (d.ip) return showIp(d);
   const u = d.user, again = () => loadUser(u.id);
   const wrap = el('div', null, 'profile');
 
@@ -192,6 +200,25 @@ async function loadUser(q) {
   left.append(f);
   if (d.ban) left.append(el('p', 'Ban reason: ' + (d.ban.reason || '—'), 'muted'));
 
+  // IP addresses this account connected from, newest first.
+  left.append(el('h3', 'IP addresses'));
+  if (!d.ips.length) left.append(el('p', 'None recorded yet (recording started with this update).', 'muted'));
+  else {
+    const t = el('table', null, 'mini'), tb = el('tbody');
+    for (const r of d.ips) {
+      const tr = el('tr'), c1 = el('td');
+      c1.append(ipLink(r.ip)); if (r.now) c1.append(' ', el('span', 'now', 'tag on'));
+      tr.append(c1, el('td', 'first ' + when(r.first), 'muted'), el('td', 'last ' + when(r.last), 'muted'));
+      tb.append(tr);
+    }
+    t.append(tb); const s = el('div', null, 'scroll'); s.append(t); left.append(s);
+  }
+  if (d.sameIp.length) {
+    left.append(el('h3', 'Other accounts on the same IP'));
+    left.append(el('p', 'Could be the same person with a second account, or just people sharing a home, school or mobile network.', 'muted small'));
+    left.append(accountList(d.sameIp, true));
+  }
+
   const right = el('div', null, 'card');
   right.append(el('h3', 'Actions'));
   const box = el('div', null, 'actions');
@@ -211,6 +238,28 @@ async function loadUser(q) {
   }
   wrap.append(left, right);
   $('userView').replaceChildren(wrap);
+}
+
+// A list of accounts with online / banned tags (each opens the account).
+function accountList(list, showIp) {
+  const ul = el('ul', null, 'acc-list');
+  for (const a of list) {
+    const li = el('li');
+    li.append(btn((a.avatar ? a.avatar + ' ' : '') + (a.username ? '@' + a.username : 'account'), () => openUser(a.id), 'who'), ' ', el('span', a.id, 'id'));
+    if (showIp && a.ip) li.append(' ', el('span', 'via ' + a.ip, 'id'));
+    if (a.online) li.append(' ', el('span', 'online', 'tag on'));
+    if (a.banned) li.append(' ', el('span', 'banned', 'tag ban'));
+    ul.append(li);
+  }
+  return ul;
+}
+// Searching an IP address: every account that connected from it.
+function showIp(d) {
+  const card = el('div', null, 'card');
+  card.append(el('h3', `IP ${d.ip} · ${d.accounts.length} account${d.accounts.length === 1 ? '' : 's'}`));
+  card.append(el('p', 'Several accounts can mean one person with extra accounts, or many people on the same home, school or mobile network.', 'muted small'));
+  card.append(accountList(d.accounts, false));
+  $('userView').replaceChildren(card);
 }
 
 // ---------- bans & messages ----------

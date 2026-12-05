@@ -78,6 +78,13 @@ tr:last-child td { border-bottom: 0; }
 .tag.done { background: #e8eef9; color: #234a8f; }
 .who { border: 0; padding: 0; min-height: 0; background: none; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; text-align: left; }
 .who:hover { background: none; }
+.ip { display: block; border: 0; padding: 0; min-height: 0; background: none; color: var(--muted); font: 12px ui-monospace, Consolas, monospace; text-decoration: underline dotted; text-underline-offset: 3px; text-align: left; }
+.ip:hover { background: none; color: var(--blue); }
+table.mini td { padding: 5px 8px 5px 0; font-size: 13px; white-space: nowrap; }
+.acc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.small { font-size: 13px; }
+.card h3 + p.small { margin-top: -6px; }
+.profile .card > h3:not(:first-child) { margin-top: 20px; }
 .id { color: var(--muted); font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
 pre { white-space: pre-wrap; word-break: break-word; margin: 6px 0 0; font: 12.5px/1.45 ui-monospace, Consolas, monospace; background: var(--soft); padding: 8px; border-radius: 8px; max-height: 220px; overflow: auto; }
 details summary { cursor: pointer; color: var(--muted); }
