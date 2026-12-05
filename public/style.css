@@ -1200,3 +1200,51 @@ dialog.img-view { padding: 0; border: 0; background: transparent; max-width: min
 dialog.img-view::backdrop { background: rgba(5, 8, 16, .82); }
 dialog.img-view img { display: block; max-width: min(92vw, 1100px); max-height: 90vh; border-radius: 12px; }
 .img-view-close { position: absolute; top: -14px; right: -14px; width: 40px; height: 40px; border-radius: 50%; background: #fff; color: #111; font: 600 24px/1 var(--font-lp); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+
+/* ===== legal & safety pages ===== */
+.screen.legal { font-family: var(--font-lp); }
+.legal-doc { max-width: 780px; margin: 8px auto 64px; padding: 44px 48px 52px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; color: var(--lp-ink); line-height: 1.65; font-size: 15.5px; }
+.legal-doc h1 { margin-bottom: 6px; }
+.legal-doc h2 { font: 400 23px/1.25 var(--font-serif); margin: 34px 0 10px; color: var(--lp-ink); }
+.legal-doc p, .legal-doc li { color: var(--lp-muted); }
+.legal-doc b { color: var(--lp-ink); font-weight: 600; }
+.legal-doc ul, .legal-doc ol { padding-left: 22px; display: grid; gap: 6px; }
+.legal-doc a { color: var(--lp-ink); text-decoration: underline; text-underline-offset: 3px; }
+.legal-meta { font-size: 13px; margin: 0 0 14px; }
+.legal-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.legal-toc button { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); font: 500 13px/1 var(--font-lp); color: var(--lp-ink); min-height: 34px; }
+.legal-toc button:hover { background: var(--card2); }
+.legal-table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0 12px; }
+.legal-table th, .legal-table td { text-align: left; vertical-align: top; padding: 10px 10px 10px 0; border-bottom: 1px solid var(--line); color: var(--lp-muted); }
+.legal-table th { color: var(--lp-ink); font-weight: 600; font-size: 13px; }
+.legal-alert { margin: 12px 0 18px; padding: 14px 16px; border-radius: 12px; background: rgba(220, 38, 38, .08); border: 1px solid rgba(220, 38, 38, .35); color: var(--lp-ink); }
+.legal-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+@media (max-width: 640px) {
+  .legal-doc { padding: 28px 20px 36px; border-radius: 14px; font-size: 15px; }
+  .legal-table thead { display: none; }
+  .legal-table tr { display: grid; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .legal-table td { border: 0; padding: 2px 0; }
+  .legal-table td:first-child { color: var(--lp-ink); font-weight: 600; }
+}
+
+/* footer legal links */
+.legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
+.legal-links button { color: rgba(255,255,255,.7); font: 500 13px/1 var(--font-lp); min-height: 36px; padding: 6px 2px; }
+.legal-links button:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+.sf-legal { max-width: 1120px; margin: 28px auto 0; justify-content: flex-start; }
+
+/* age gate on the Start page */
+.age-gate { display: grid; gap: 8px; margin: 4px 0 6px; }
+.age-label { font-weight: 600; font-size: 15px; }
+.age-gate select { min-height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: 500 15px var(--font-lp); max-width: 220px; }
+.age-gate.confirmed select, .age-gate.confirmed .age-label { display: none; }
+.age-msg { margin: 0; font-size: 14px; font-weight: 600; }
+.age-msg.bad { color: var(--danger); }
+.age-msg.ok { color: var(--ok); }
+
+/* report dialog extras + delete card */
+.report-note-label { display: block; margin: 12px 0 6px; font-weight: 600; font-size: 14px; }
+#reportDetails { width: 100%; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 10px 12px; font: 400 14px/1.4 var(--font-lp); resize: vertical; }
+.report-danger { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.danger-card { border-color: rgba(220, 38, 38, .35); }
+.danger-card h3 { color: var(--danger); }

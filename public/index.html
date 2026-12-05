@@ -219,8 +219,9 @@
               <button data-go="contact">Contact</button>
               <button data-go="blog">Blog</button>
             </nav>
+            <nav class="legal-links" aria-label="Legal"><button data-go="terms">Terms of Use</button><button data-go="privacy">Privacy Policy</button><button data-go="safetyinfo">Safety centre</button></nav>
             <hr />
-            <p class="lp-copy">Strangers on Air. All rights reserved. · <span id="year"></span></p>
+            <p class="lp-copy">Strangers on Air. All rights reserved. · <span id="year"></span> · 18+ only</p>
           </div>
         </footer>
       </section>
@@ -248,7 +249,12 @@
             </div>
           </div>
 
-          <label class="check big-check"><input type="checkbox" id="adult" /> <span><span data-i18n="adult">I'm 18 or older and I'll follow the</span> <button type="button" class="link inline" id="rulesLink" data-i18n="rules">rules</button>.</span></label>
+          <div class="age-gate">
+            <label for="birthYear" class="age-label">What year were you born?</label>
+            <select id="birthYear" aria-describedby="ageMsg"><option value="">Choose year</option></select>
+            <p class="age-msg" id="ageMsg" role="alert" hidden></p>
+          </div>
+          <label class="check big-check"><input type="checkbox" id="adult" /> <span>I agree to the <button type="button" class="link inline" data-go="terms">Terms of Use</button> and <button type="button" class="link inline" data-go="privacy">Privacy Policy</button>, and I'll follow the <button type="button" class="link inline" id="rulesLink" data-i18n="rules">rules</button>.</span></label>
 
           <div class="start-btns">
             <button id="startVoice" class="btn btn-primary btn-3d" disabled><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span data-i18n="startVoice">Start voice chat</span></button>
@@ -390,6 +396,198 @@
       </section>
 
       <!-- ============ SESSION: "Call + messages" (voice) or "Messages only" (text) ============ -->
+      <!-- ===== LEGAL & SAFETY PAGES ===== -->
+      <section id="terms" class="screen legal" aria-labelledby="termsTitle">
+        <article class="legal-doc">
+          <p class="lp-eyebrow">Legal</p>
+          <h1 class="lp-h2 lp-left" id="termsTitle">Terms of Use</h1>
+          <p class="legal-meta">Last updated: 5 December 2026</p>
+          <nav class="legal-toc" aria-label="On this page"><button data-go="privacy">Privacy Policy</button><button data-go="safetyinfo">Safety centre</button></nav>
+
+          <h2>1. Who we are and what this is</h2>
+          <p>Strangers on Air ("the site", "we", "us") is run by <span class="legal-op">the operator of Strangers on Air</span>. It connects you at random with another person for a voice call or a text chat. By using the site you agree to these Terms and to our <button class="link inline" data-go="privacy">Privacy Policy</button>. If you don't agree, please don't use the site.</p>
+
+          <h2>2. Who can use it</h2>
+          <ul>
+            <li>You must be <b>18 or older</b>. The site is not for children, and we remove accounts we believe belong to someone under 18.</li>
+            <li>You must not use the site if the law where you live doesn't allow it, or if we have banned you before.</li>
+          </ul>
+
+          <h2>3. Talking to strangers: what to expect</h2>
+          <p>The people you meet are not screened, verified or chosen by us. Most conversations are friendly, but someone may say something offensive, upsetting or untrue. You can leave any conversation at any time with <b>End call</b> or <b>Call</b> (next person), and you can <b>Report</b> and <b>Block</b> anyone. Never share information that could identify you, and never send money to anyone you meet here.</p>
+
+          <h2>4. Rules you agree to follow</h2>
+          <p>You must not use the site to:</p>
+          <ul>
+            <li>harass, bully, threaten, stalk or intimidate anyone, or encourage violence;</li>
+            <li>post hate speech or attack people for their race, ethnicity, religion, nationality, gender, sexual orientation, disability or similar traits;</li>
+            <li>share sexual content, or ask anyone for it;</li>
+            <li>involve, sexualise or endanger a minor in any way. We have <b>zero tolerance</b> for this and report it to the authorities;</li>
+            <li>share someone else's personal information (name, address, phone number, photos, accounts) without their permission;</li>
+            <li>record, screenshot or publish a conversation or the other person's voice without their consent;</li>
+            <li>pretend to be someone else, scam people, advertise, or spam;</li>
+            <li>encourage anyone to hurt themselves;</li>
+            <li>do anything illegal, or help anyone else do so;</li>
+            <li>avoid a ban (for example by making a new account), use bots or automated tools, or try to break, overload or get around the site's security.</li>
+          </ul>
+
+          <h2>5. Safety tools and moderation</h2>
+          <ul>
+            <li>Messages are checked by an automatic filter, and by AI moderation when it is switched on. Phone numbers, emails and links are hidden in chats with strangers.</li>
+            <li>When you report someone, the report (with your note and the recent messages shown on your screen) is saved so we can review it.</li>
+            <li>We may warn, mute, suspend or permanently ban any account, with or without notice, if we believe it broke these Terms or put someone at risk. Some bans happen automatically when several people report the same account.</li>
+            <li>We cooperate with police and other authorities when the law requires it, and we may share information with them to protect someone from serious harm.</li>
+          </ul>
+
+          <h2>6. Your content</h2>
+          <p>You are responsible for what you say and send. You allow us to carry your messages, voice and images to the person you're talking to, and to store the things described in the Privacy Policy. Voice calls are never recorded by us. Messages in random chats are passed on live and not saved, unless they are included in a report.</p>
+
+          <h2>7. No guarantees</h2>
+          <p>The site is free and provided "as is". We work to keep it safe and running, but we can't promise it will always be available, error-free, or that every user will behave well. We don't control what other users say or do, and they are responsible for their own behaviour.</p>
+
+          <h2>8. Our liability</h2>
+          <p>As far as the law allows, we are not liable for indirect or unforeseeable losses, or for the conduct of other users. Nothing in these Terms limits liability that cannot be limited by law, and nothing here takes away your rights as a consumer where you live.</p>
+
+          <h2>9. Ending your use</h2>
+          <p>You can stop using the site at any time and delete your account and data from your <button class="link inline" data-go="profile">Profile</button>. We may suspend or end your access if you break these Terms.</p>
+
+          <h2>10. Changes</h2>
+          <p>We may update these Terms. When we make important changes, we'll ask you to accept the new version before your next conversation.</p>
+
+          <h2>11. Law</h2>
+          <p>These Terms are governed by the laws of <span class="legal-country">the country where the operator is based</span>, without taking away any protection you have under the laws of the country where you live.</p>
+
+          <h2>12. Contact</h2>
+          <p>Questions about these Terms: <span class="legal-email-or-form">use the <button class="link inline" data-go="contact">contact form</button></span>.</p>
+        </article>
+      </section>
+
+      <section id="privacy" class="screen legal" aria-labelledby="privacyTitle">
+        <article class="legal-doc">
+          <p class="lp-eyebrow">Legal</p>
+          <h1 class="lp-h2 lp-left" id="privacyTitle">Privacy Policy</h1>
+          <p class="legal-meta">Last updated: 5 December 2026</p>
+          <nav class="legal-toc" aria-label="On this page"><button data-go="terms">Terms of Use</button><button data-go="safetyinfo">Safety centre</button></nav>
+
+          <h2>1. Who is responsible for your data</h2>
+          <p><span class="legal-op">The operator of Strangers on Air</span> is responsible for the personal data described here. Contact: <span class="legal-email-or-form">use the <button class="link inline" data-go="contact">contact form</button></span>.</p>
+
+          <h2>2. The short version</h2>
+          <ul>
+            <li>No sign-up, no real name, no email needed. You get a random nickname.</li>
+            <li>Voice calls are never recorded. Messages in random chats are not saved.</li>
+            <li>No ads, no selling your data, no tracking cookies.</li>
+            <li>You can delete your account and data yourself at any time.</li>
+          </ul>
+
+          <h2>3. What we collect and why</h2>
+          <table class="legal-table">
+            <thead><tr><th>Data</th><th>Why</th><th>How long</th></tr></thead>
+            <tbody>
+              <tr><td>A random account ID and a secret login code (we store only a scrambled version of the code)</td><td>So the site remembers you, your friends and your settings</td><td>Until you delete your account</td></tr>
+              <tr><td>Profile details you choose to add: username, avatar, bio, interests, country, gender</td><td>To show your profile to friends and to match people with shared interests</td><td>Until you change or delete them</td></tr>
+              <tr><td>The date you accepted the Terms and that you confirmed you're 18+ (your birth year is checked on your device and not sent to us)</td><td>To show we only let adults in</td><td>Until you delete your account</td></tr>
+              <tr><td>Friend lists, blocks, and private messages and images between friends</td><td>To run the friends feature</td><td>Until you or the other person deletes their account</td></tr>
+              <tr><td>Reports: who reported whom, the reason, your note and the recent messages shown on screen</td><td>To keep people safe and act on rule-breaking</td><td>12 months (longer only if needed for a legal case)</td></tr>
+              <tr><td>Bans: account, reason and end date</td><td>To keep banned people out</td><td>Until the ban ends</td></tr>
+              <tr><td>Messages you send through the contact form, and the email you give</td><td>To answer you</td><td>12 months</td></tr>
+              <tr><td>Your IP address and basic connection details</td><td>To connect calls, limit abuse (for example, too many connections) and protect the site</td><td>Only while you're connected; our hosting and network providers keep short-term logs</td></tr>
+            </tbody>
+          </table>
+          <p>Live voice and random text chats are passed straight to the other person and are not stored by us.</p>
+
+          <h2>4. Voice calls and your IP address</h2>
+          <p class="legal-p2p-direct">To keep audio fast, calls usually connect directly between the two browsers. This means the other person's device can technically see your IP address, which can reveal your rough location (like your city or internet provider). If that worries you, use a VPN or text chat instead.</p>
+          <p class="legal-p2p-relay" hidden>Calls are passed through a relay server, so the other person does not see your IP address.</p>
+
+          <h2>5. Moderation</h2>
+          <p>An automatic word filter checks messages. <span class="legal-ai-on" hidden>Messages, and images sent between friends, are also checked by an AI moderation service provided by Anthropic. Anthropic processes this content only to give us the result.</span><span class="legal-ai-off">If we switch on AI moderation, messages and images may also be checked by an AI service; we'll update this policy when we do.</span></p>
+
+          <h2>6. Who else handles data for us</h2>
+          <ul>
+            <li><b>Render</b> hosts the site and server.</li>
+            <li><b>Cloudflare</b> protects the site and runs the "are you human?" check (Turnstile), which looks at your IP address and browser signals.</li>
+            <li><b>Google</b> serves the website's fonts and a server that helps calls connect, so your IP address is seen by Google.</li>
+            <li><b>Our database provider</b> stores accounts, friends and reports.</li>
+            <li><b>Anthropic</b>, only if AI moderation is switched on (see section 5).</li>
+          </ul>
+          <p>Some of these companies are outside your country (often in the USA). They are bound by their own data protection terms, including standard contractual clauses where required.</p>
+
+          <h2>7. What's stored on your device</h2>
+          <p>We use your browser's storage only for things the site needs: your login code, theme, language, sound and filter settings, and the age check. There are no advertising or tracking cookies, so we don't show a cookie banner.</p>
+
+          <h2>8. Legal reasons for using your data</h2>
+          <p>Where the GDPR or similar laws apply, we use your data to provide the service you asked for (contract), to keep the site and its users safe (legitimate interests), and to meet legal obligations, such as answering lawful requests from authorities.</p>
+
+          <h2>9. Your rights</h2>
+          <ul>
+            <li><b>Delete:</b> go to <button class="link inline" data-go="profile">Profile</button> → Delete my account. This removes your account, friends, private messages and blocks right away.</li>
+            <li><b>See, correct or get a copy:</b> edit your profile, or contact us.</li>
+            <li><b>Object or complain:</b> contact us, or complain to the data protection authority in your country.</li>
+          </ul>
+          <p>Reports other people made about you are kept for safety even after you delete your account, for up to 12 months.</p>
+
+          <h2>10. Children</h2>
+          <p>The site is only for people 18 and older. If we learn that an account belongs to someone under 18, we close it and delete its data.</p>
+
+          <h2>11. Security</h2>
+          <p>The site uses HTTPS everywhere, strict browser security settings, a human check, rate limits, and stores login codes only in scrambled form. No system is perfect, so never share anything here you wouldn't want a stranger to know.</p>
+
+          <h2>12. Changes</h2>
+          <p>If we change this policy in an important way, we'll show the new version and ask you to accept it again.</p>
+        </article>
+      </section>
+
+      <section id="safetyinfo" class="screen legal" aria-labelledby="safetyTitle">
+        <article class="legal-doc">
+          <p class="lp-eyebrow">Help</p>
+          <h1 class="lp-h2 lp-left" id="safetyTitle">Safety centre</h1>
+          <div class="legal-alert" role="note"><b>In danger right now?</b> Contact your local emergency services (112 in Europe, 911 in the US and Canada, 999 in the UK). We can't send help.</div>
+          <nav class="legal-toc" aria-label="On this page"><button data-go="terms">Terms of Use</button><button data-go="privacy">Privacy Policy</button></nav>
+
+          <h2>If someone makes you uncomfortable</h2>
+          <ol>
+            <li><b>Leave.</b> Press End call or Call. You never owe anyone an explanation.</li>
+            <li><b>Report.</b> Press Report and pick a reason. Add a short note if you can. The person is skipped straight away.</li>
+            <li><b>Block.</b> Keep "Also block them" ticked and you'll never be matched again.</li>
+          </ol>
+
+          <h2>What happens after you report</h2>
+          <ul>
+            <li>The report, your note and the recent messages on your screen are saved for review.</li>
+            <li>When several different people report the same account, it's banned automatically: for 24 hours, or 7 days if it keeps happening. Reports of threats or of a minor count double.</li>
+            <li>We review reports and can ban accounts permanently.</li>
+            <li>We never tell the other person who reported them.</li>
+          </ul>
+
+          <h2>Staying safe</h2>
+          <ul>
+            <li>Don't share your full name, address, school or workplace, phone number or social media accounts.</li>
+            <li>Be careful about moving a conversation to another app. That's where most scams and harassment start.</li>
+            <li>Never send money, gift cards, codes or photos to someone you met here.</li>
+            <li>Remember the other person might be recording, even though it's against our rules.</li>
+            <li>For extra privacy, use text chat or a VPN. In a voice call, the other person may be able to see your IP address.</li>
+          </ul>
+
+          <h2>Minors</h2>
+          <p>The site is for adults only. If you think you're talking to someone under 18, end the call and report it as <b>Underage</b>. Any content that sexualises or endangers a child is reported to the authorities.</p>
+
+          <h2>If someone talks about hurting themselves</h2>
+          <p>Take it seriously. Encourage them to contact local emergency services or a crisis line. You can find free helplines in your country at <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a>. Report it as <b>Self-harm concern</b> so we know.</p>
+
+          <h2>Harassment that continues off the site</h2>
+          <p>Keep evidence (screenshots, usernames, dates), block the person everywhere, and contact the police. Send us the details through the contact form with the topic "Safety" so we can keep the records they may need.</p>
+
+          <h2>For police and authorities</h2>
+          <p>Send legal requests to <span class="legal-email-or-form">us through the <button class="link inline" data-go="contact">contact form</button> (topic: Safety)</span>. We keep limited data (see the <button class="link inline" data-go="privacy">Privacy Policy</button>) and answer valid requests as the law requires. In an emergency involving risk to life, say so clearly.</p>
+
+          <div class="legal-actions">
+            <button class="lp-btn lp-btn-dark" data-go="contact">Contact us about safety</button>
+            <button class="lp-btn lp-btn-outline" id="safetyRules">Read the house rules</button>
+          </div>
+        </article>
+      </section>
+
       <section id="session" class="screen sess" aria-label="Chat">
         <div class="sess-grid">
           <!-- CALL PANE: full call stage for voice; a slim top bar for text -->
@@ -555,8 +753,9 @@
               </ul>
             </nav>
           </div>
+          <nav class="legal-links sf-legal" aria-label="Legal"><button data-go="terms">Terms of Use</button><button data-go="privacy">Privacy Policy</button><button data-go="safetyinfo">Safety centre</button></nav>
           <hr />
-          <p class="lp-copy">Strangers on Air. All rights reserved. · <span class="year-now"></span></p>
+          <p class="lp-copy">Strangers on Air. All rights reserved. · <span class="year-now"></span> · 18+ only</p>
         </footer>
       </section>
 
@@ -676,6 +875,13 @@
         <div class="card">
           <h3 class="with-icon"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="moderation">Safety</span></h3>
           <p class="fine" id="modInfo"></p>
+          <p class="fine"><button class="link inline" data-go="safetyinfo">Safety centre</button> · <button class="link inline" data-go="privacy">Privacy Policy</button> · <button class="link inline" data-go="terms">Terms of Use</button></p>
+        </div>
+
+        <div class="card danger-card">
+          <h3>Delete my account and data</h3>
+          <p class="fine">Permanently removes your account, friends, private messages and blocks. Reports others made about you are kept for up to 12 months for safety.</p>
+          <button type="button" class="danger-btn" id="deleteAccount">Delete my account</button>
         </div>
       </section>
     </main>
@@ -692,12 +898,18 @@
       <p data-i18n="reportText">They'll be skipped and you won't be matched with them again.</p>
       <select id="reportReason">
         <option value="harassment" data-i18n="rHarass">Harassment or hate</option>
+        <option value="threats">Threats or violence</option>
         <option value="sexual" data-i18n="rSexual">Sexual content</option>
         <option value="underage" data-i18n="rUnderage">Underage</option>
+        <option value="personal">Shared someone's personal info</option>
+        <option value="selfharm">Self-harm concern</option>
         <option value="spam" data-i18n="rSpam">Spam / ads</option>
         <option value="other" data-i18n="rOther">Other</option>
       </select>
+      <label for="reportDetails" class="report-note-label">What happened? (optional)</label>
+      <textarea id="reportDetails" maxlength="500" rows="3" placeholder="A short note helps us review it faster"></textarea>
       <label class="check small"><input type="checkbox" id="reportBlock" checked /> <span data-i18n="alsoBlock">Also block them</span></label>
+      <p class="report-danger">In danger? Contact local emergency services. <button type="button" class="link inline" data-go="safetyinfo">Safety centre</button></p>
       <div class="dlg-actions">
         <button value="cancel" class="ghost" data-i18n="cancel">Cancel</button>
         <button value="ok" class="danger-btn" data-i18n="reportSkip">Report</button>

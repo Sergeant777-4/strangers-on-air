@@ -185,7 +185,7 @@ function svgIcon(name, cls = 'i') {
 
 // ================= navigation =================
 let view = 'home';
-const DEEP_LINKS = ['start', 'about', 'contact', 'blog', 'friends', 'history', 'profile'];
+const DEEP_LINKS = ['start', 'about', 'contact', 'blog', 'friends', 'history', 'profile', 'terms', 'privacy', 'safetyinfo'];
 function go(v) {
   view = v;
   document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === v));
@@ -366,8 +366,59 @@ $('countryDlg').addEventListener('close', () => {
 // ================= Cloudflare Turnstile =================
 let pendingToken = null, turnstileId = null;
 function shield(text, cls) { $('shieldStatus').textContent = text; $('shieldStatus').className = 'shield-status ' + (cls || ''); }
+// ----- age gate + Terms -----
+// The birth year is checked here on the device and never sent. Under-18s are locked out on this device for 30 days.
+let termsVersion = '';
+const THIS_YEAR = new Date().getFullYear();
+{
+  const sel = $('birthYear');
+  for (let y = THIS_YEAR; y >= THIS_YEAR - 100; y--) sel.append(new Option(String(y), String(y)));
+}
+function ageLocked() { const until = store.get('soa-age-lock', 0); return until > Date.now(); }
+function ageConfirmed() { return !!termsVersion && store.get('soa-age-ok', '') === termsVersion; }
+function ageOk() {
+  if (ageLocked()) return false;
+  if (ageConfirmed()) return true;
+  const y = Number($('birthYear').value);
+  return !!y && THIS_YEAR - y >= 18;
+}
+function showAgeState() {
+  const msg = $('ageMsg'), sel = $('birthYear');
+  if (ageLocked()) {
+    msg.hidden = false; msg.className = 'age-msg bad';
+    msg.textContent = "Sorry, Strangers on Air is only for adults (18+). You can't use it yet.";
+    sel.disabled = true; $('adult').checked = false; $('adult').disabled = true;
+    return;
+  }
+  if (ageConfirmed()) {
+    sel.closest('.age-gate').classList.add('confirmed');
+    msg.hidden = false; msg.className = 'age-msg ok'; msg.textContent = '✓ Age confirmed';
+    return;
+  }
+  msg.hidden = true;
+}
+$('birthYear').addEventListener('change', () => {
+  const y = Number($('birthYear').value);
+  if (y && THIS_YEAR - y < 18) store.set('soa-age-lock', Date.now() + 30 * 24 * 60 * 60 * 1000);
+  showAgeState(); updateStart();
+});
+// This device already passed the age check and accepted these Terms, but the server lost it
+// (e.g. a new account after a restart): tell it again.
+function syncTerms() {
+  if (me && termsVersion && me.termsVersion !== termsVersion && ageConfirmed()) {
+    send({ type: 'accept-terms', version: termsVersion, adult: true });
+    me.termsVersion = termsVersion;
+  }
+}
+// Tell the server the Terms were accepted (only after the age check and the agreement box).
+function acceptTermsIfNeeded() {
+  if (!termsVersion || (me && me.termsVersion === termsVersion)) return;
+  send({ type: 'accept-terms', version: termsVersion, adult: true });
+  if (me) me.termsVersion = termsVersion;
+  store.set('soa-age-ok', termsVersion);
+}
 function updateStart() {
-  const adult = $('adult').checked, ok = adult && verified;
+  const adult = $('adult').checked && ageOk(), ok = adult && verified;
   $('startVoice').disabled = !ok; $('startText').disabled = !ok;
   $('stepCheck').className = verified ? 'done' : 'current';
   $('stepAdult').className = adult ? 'done' : verified ? 'current' : '';
@@ -399,9 +450,29 @@ function sendToken() { if (pendingToken && me && ws && ws.readyState === 1) { se
 function needVerifyAgain() { verified = false; updateStart(); shield(t('checking')); if (window.turnstile && turnstileId !== null) turnstile.reset(turnstileId); }
 fetch('/config').then((r) => r.json()).then((cfg) => {
   if (Array.isArray(cfg.iceServers) && cfg.iceServers.length) ICE = { iceServers: cfg.iceServers };
+  // With a relay (TURN) server, never connect directly, so strangers can't see each other's IP address.
+  if (cfg.relayOnly) ICE.iceTransportPolicy = 'relay';
+  document.querySelectorAll('.legal-p2p-direct').forEach((n) => { n.hidden = !!cfg.relayOnly; });
+  document.querySelectorAll('.legal-p2p-relay').forEach((n) => { n.hidden = !cfg.relayOnly; });
   aiModeration = !!cfg.aiModeration;
   $('modInfo').textContent = t(aiModeration ? 'aiOn' : 'aiOff');
+  document.querySelectorAll('.legal-ai-on').forEach((n) => { n.hidden = !aiModeration; });
+  document.querySelectorAll('.legal-ai-off').forEach((n) => { n.hidden = aiModeration; });
+  fillLegal(cfg.legal || {});
 }).catch(() => {});
+// Operator name, country and contact email on the legal pages come from the server settings.
+function fillLegal(L) {
+  termsVersion = L.termsVersion || '';
+  if (L.operator) document.querySelectorAll('.legal-op').forEach((n) => { n.textContent = L.operator; });
+  if (L.country) document.querySelectorAll('.legal-country').forEach((n) => { n.textContent = L.country; });
+  if (L.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(L.email)) {
+    document.querySelectorAll('.legal-email-or-form').forEach((n) => {
+      const a = document.createElement('a'); a.href = 'mailto:' + L.email; a.textContent = L.email;
+      n.replaceChildren(a);
+    });
+  }
+  syncTerms(); showAgeState(); updateStart();
+}
 
 // ================= WebSocket =================
 function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
@@ -423,6 +494,7 @@ async function handle(m) {
     case 'account':
       if (m.token) { token = m.token; store.set('soa-token', token); }
       me = m.user;
+      syncTerms(); showAgeState(); updateStart();
       fillProfile();
       sendToken();
       break;
@@ -486,8 +558,33 @@ async function handle(m) {
     }
     case 'moderated':
       toast(t('moderatedMsg', { cat: m.category, n: m.strikes })); break;
-    case 'banned':
-      endLocalSession(true); go('home'); toast(t('banned', { n: m.minutes })); break;
+    case 'banned': {
+      endLocalSession(true); go('home');
+      const mins = m.minutes || 0;
+      const span = mins >= 2880 ? Math.round(mins / 1440) + ' days' : mins >= 120 ? Math.round(mins / 60) + ' hours' : mins + ' minutes';
+      toast(`Your account is suspended for ${span} for breaking the rules. See the Terms of Use.`);
+      break;
+    }
+    case 'need-terms':
+      if (S.active) endLocalSession(false);
+      store.set('soa-age-ok', ''); if (me) me.termsVersion = '';
+      showAgeState(); openStart();
+      toast('Please confirm your age and accept the Terms of Use first.');
+      break;
+    case 'terms-ok':
+      if (me) me.termsVersion = m.version;
+      store.set('soa-age-ok', m.version); showAgeState();
+      break;
+    case 'safety-help':
+      toast(m.reason === 'selfharm'
+        ? 'Thank you. If someone may be in danger, contact local emergency services. Helplines: findahelpline.com'
+        : 'Thank you. If you feel unsafe, contact local emergency services. More help in the Safety centre.');
+      break;
+    case 'account-deleted':
+      for (const k of ['soa-token', 'soa-age-ok', 'soa-history', 'soa-rules-seen']) localStorage.removeItem(k);
+      alert('Your account and data have been deleted.');
+      location.replace(location.pathname);
+      break;
     case 'typing':
       $('typing').hidden = false;
       clearTimeout(typingTimer);
@@ -840,6 +937,8 @@ function stop() {
 }
 async function startRandom(mode, e) {
   if (e) ripple(e);
+  if (!ageOk() || !$('adult').checked) { openStart(mode); return; }
+  acceptTermsIfNeeded();
   getAudioCtx();
   if (mode === 'voice') {
     try { await getMic(); } catch (err) { toast(t('micNeeded')); return; }
@@ -851,7 +950,7 @@ $('startVoice').addEventListener('click', (e) => startRandom('voice', e));
 $('startText').addEventListener('click', (e) => startRandom('text', e));
 // hero / card / CTA buttons: start right away when ready, otherwise bring up the start panel
 document.querySelectorAll('[data-start]').forEach((b) => b.addEventListener('click', (e) => {
-  if ($('adult').checked && verified) return startRandom(b.dataset.start, e);
+  if ($('adult').checked && ageOk() && verified) return startRandom(b.dataset.start, e);
   openStart(b.dataset.start);
 }));
 // 3D scroll-in reveal
@@ -988,7 +1087,8 @@ $('reportBtn').addEventListener('click', () => { reportTarget = null; $('reportD
 $('reportDlg').addEventListener('close', () => {
   if ($('reportDlg').returnValue !== 'ok') return;
   const context = [...$(reportTarget ? 'dmMsgs' : 'msgs').querySelectorAll('.msg')].slice(-10).map((n) => (n.classList.contains('me') ? 'me: ' : 'them: ') + n.textContent).join('\n');
-  send({ type: 'report', userId: reportTarget || undefined, reason: $('reportReason').value, block: $('reportBlock').checked, context });
+  send({ type: 'report', userId: reportTarget || undefined, reason: $('reportReason').value, details: $('reportDetails').value.trim(), block: $('reportBlock').checked, context });
+  $('reportDetails').value = '';
   if (!reportTarget && S.kind === 'random') { showSearching(S.mode); }
   if (reportTarget && $('reportBlock').checked) closeDM();
 });
@@ -1308,6 +1408,15 @@ $('micTestBtn').addEventListener('click', async () => {
   requestAnimationFrame(loop);
 });
 $('rulesLink').addEventListener('click', () => $('rulesDlg').showModal());
+$('safetyRules').addEventListener('click', () => $('rulesDlg').showModal());
+// links to other pages inside a dialog close it first (as "cancel", so nothing gets submitted)
+document.querySelectorAll('dialog [data-go]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close('cancel')));
+$('deleteAccount').addEventListener('click', () => {
+  const typed = prompt('This permanently deletes your account, friends, private messages and blocks. It cannot be undone.\n\nType DELETE to confirm:');
+  if (typed === null) return;
+  if (typed.trim().toUpperCase() !== 'DELETE') { toast('Not deleted. You need to type DELETE.'); return; }
+  send({ type: 'delete-account', confirm: 'DELETE' });
+});
 if (!store.get('soa-rules-seen', false) && !params.has('preview')) setTimeout(() => { $('rulesDlg').showModal(); store.set('soa-rules-seen', true); }, 700);
 document.addEventListener('keydown', (e) => {
   if (view !== 'session' || !S.active) return;

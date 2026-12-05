@@ -18,13 +18,14 @@ function publicUser(u) {
   return {
     id: u.id, username: u.username || '', avatar: u.avatar || '🙂', gender: u.gender || '',
     country: u.country || '', interests: u.interests || [], bio: u.bio || '', lastSeen: u.last_seen || 0,
+    termsVersion: u.terms_version || '',
   };
 }
 
 // ---------------- JSON file store ----------------
 function jsonStore(file) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  let d = { users: [], friends: [], messages: [], blocks: [], reports: [], seq: 1 };
+  let d = { users: [], friends: [], messages: [], blocks: [], reports: [], contacts: [], bans: [], seq: 1 };
   try { d = { ...d, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch {}
   let dirty = false;
   const save = () => { dirty = true; };
@@ -91,6 +92,37 @@ function jsonStore(file) {
 
     async addReport(r) { d.reports.push({ id: d.seq++, ts: Date.now(), ...r }); save(); },
     async addContact(c) { (d.contacts = d.contacts || []).push({ id: d.seq++, ts: Date.now(), ...c }); save(); },
+
+    // --- safety & legal ---
+    async acceptTerms(id, version) { const u = byId(id); if (u) { u.terms_version = version; u.terms_at = Date.now(); save(); } },
+    async reportsAgainst(id, since) { return d.reports.filter((r) => r.reported === id && r.ts >= since); },
+    async listReports(limit = 200) { return d.reports.slice(-limit).reverse(); },
+    async listContacts(limit = 100) { return (d.contacts || []).slice(-limit).reverse(); },
+    async setBan(userId, until, reason) {
+      d.bans = (d.bans || []).filter((b) => b.user_id !== userId);
+      if (until > Date.now()) d.bans.push({ user_id: userId, until, reason, ts: Date.now() });
+      save();
+    },
+    async getBan(userId) { const b = (d.bans || []).find((x) => x.user_id === userId && x.until > Date.now()); return b || null; },
+    async listBans() { return (d.bans || []).filter((b) => b.until > Date.now()); },
+    // "Delete my account": removes the account, friends, private messages and blocks.
+    // Reports made ABOUT this person are kept (safety records); reports they made lose their name.
+    async deleteUser(id) {
+      d.users = d.users.filter((u) => u.id !== id);
+      d.friends = d.friends.filter((f) => f.a !== id && f.b !== id);
+      d.messages = d.messages.filter((m) => m.sender !== id && m.recipient !== id);
+      d.blocks = d.blocks.filter((b) => b.blocker !== id && b.blocked !== id);
+      for (const r of d.reports) if (r.reporter === id) r.reporter = 'deleted-account';
+      d.contacts = (d.contacts || []).filter((c) => c.userId !== id);
+      save();
+    },
+    // Retention: reports and contact messages are kept for 12 months.
+    async purgeOld(before) {
+      d.reports = d.reports.filter((r) => r.ts >= before);
+      d.contacts = (d.contacts || []).filter((c) => c.ts >= before);
+      d.bans = (d.bans || []).filter((b) => b.until > Date.now());
+      save();
+    },
   };
 }
 
@@ -115,6 +147,10 @@ function pgStore(url) {
         create table if not exists blocks (blocker text, blocked text, primary key (blocker, blocked));
         create table if not exists reports (id bigserial primary key, reporter text, reported text, reason text, context text, ts bigint);
         create table if not exists contacts (id bigserial primary key, user_id text, name text, email text, topic text, message text, ts bigint);
+        alter table users add column if not exists terms_version text;
+        alter table users add column if not exists terms_at bigint;
+        create table if not exists bans (user_id text primary key, until bigint, reason text, ts bigint);
+        create index if not exists reports_reported on reports (reported, ts);
       `);
     },
     async createUser(defaults) {
@@ -176,6 +212,47 @@ function pgStore(url) {
 
     async addReport(r) { await q('insert into reports (reporter, reported, reason, context, ts) values ($1,$2,$3,$4,$5)', [r.reporter, r.reported, r.reason, r.context, Date.now()]); },
     async addContact(c) { await q('insert into contacts (user_id, name, email, topic, message, ts) values ($1,$2,$3,$4,$5,$6)', [c.userId, c.name, c.email, c.topic, c.message, Date.now()]); },
+
+    // --- safety & legal ---
+    async acceptTerms(id, version) { await q('update users set terms_version=$1, terms_at=$2 where id=$3', [version, Date.now(), id]); },
+    async reportsAgainst(id, since) {
+      const r = await q('select reporter, reason, ts from reports where reported=$1 and ts >= $2', [id, since]);
+      return r.rows.map((x) => ({ ...x, ts: Number(x.ts) }));
+    },
+    async listReports(limit = 200) {
+      const r = await q('select * from reports order by id desc limit $1', [limit]);
+      return r.rows.map((x) => ({ ...x, id: Number(x.id), ts: Number(x.ts) }));
+    },
+    async listContacts(limit = 100) {
+      const r = await q('select * from contacts order by id desc limit $1', [limit]);
+      return r.rows.map((x) => ({ ...x, id: Number(x.id), ts: Number(x.ts), userId: x.user_id }));
+    },
+    async setBan(userId, until, reason) {
+      if (until > Date.now()) await q(`insert into bans (user_id, until, reason, ts) values ($1,$2,$3,$4)
+        on conflict (user_id) do update set until=excluded.until, reason=excluded.reason, ts=excluded.ts`, [userId, until, reason, Date.now()]);
+      else await q('delete from bans where user_id=$1', [userId]);
+    },
+    async getBan(userId) {
+      const r = await q('select * from bans where user_id=$1 and until > $2', [userId, Date.now()]);
+      return r.rows[0] ? { ...r.rows[0], until: Number(r.rows[0].until) } : null;
+    },
+    async listBans() {
+      const r = await q('select * from bans where until > $1 order by until desc', [Date.now()]);
+      return r.rows.map((x) => ({ ...x, until: Number(x.until), ts: Number(x.ts) }));
+    },
+    async deleteUser(id) {
+      await q('delete from friends where a=$1 or b=$1', [id]);
+      await q('delete from messages where sender=$1 or recipient=$1', [id]);
+      await q('delete from blocks where blocker=$1 or blocked=$1', [id]);
+      await q("update reports set reporter='deleted-account' where reporter=$1", [id]);
+      await q('delete from contacts where user_id=$1', [id]);
+      await q('delete from users where id=$1', [id]);
+    },
+    async purgeOld(before) {
+      await q('delete from reports where ts < $1', [before]);
+      await q('delete from contacts where ts < $1', [before]);
+      await q('delete from bans where until <= $1', [Date.now()]);
+    },
   };
 }
 

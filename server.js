@@ -43,6 +43,21 @@ async function verifyTurnstile(token, ip) {
   }
 }
 
+// ---------- legal & safety settings ----------
+// Bump TERMS_VERSION whenever the Terms or Privacy Policy change: everyone is asked to accept again.
+const TERMS_VERSION = '2026-12-05';
+const LEGAL = {
+  operator: cfg('OPERATOR_NAME', 'operatorName') || '',     // who runs the site (person or company)
+  email: cfg('CONTACT_EMAIL', 'contactEmail') || '',        // safety / legal / law-enforcement contact
+  country: cfg('OPERATOR_COUNTRY', 'operatorCountry') || '', // whose laws apply
+  termsVersion: TERMS_VERSION,
+};
+// Private admin page (/admin.html). Off unless ADMIN_KEY is set to a long random secret (24+ characters).
+const ADMIN_KEY = String(cfg('ADMIN_KEY', 'adminKey') || '');
+const ADMIN_ON = ADMIN_KEY.length >= 24;
+const DAY = 24 * 60 * 60 * 1000;
+const REPORT_REASONS = new Set(['harassment', 'threats', 'sexual', 'underage', 'personal', 'selfharm', 'spam', 'other']);
+
 // ---------- call relay (TURN) ----------
 const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
 const TURN_URL = cfg('TURN_URL', 'turnUrl');
@@ -102,8 +117,11 @@ function serveStatic(req, res) {
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
   if (req.url === '/config') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ turnstileSiteKey: TURNSTILE_SITE_KEY, iceServers: ICE_SERVERS, aiModeration: mod.aiEnabled }));
+    // relayOnly: with a TURN server, calls go through the relay so strangers never see each other's IP address
+    return res.end(JSON.stringify({ turnstileSiteKey: TURNSTILE_SITE_KEY, iceServers: ICE_SERVERS, relayOnly: !!TURN_URL, aiModeration: mod.aiEnabled, legal: LEGAL }));
   }
+  if (req.url.startsWith('/admin/api/')) return handleAdmin(req, res);
+  if (req.url.startsWith('/admin')) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   const urlPath = decodeURIComponent(req.url.split('?')[0]);
   const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
   const file = path.normalize(path.join(PUBLIC_DIR, rel));
@@ -113,6 +131,72 @@ function serveStatic(req, res) {
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
     res.end(data);
   });
+}
+
+// ---------- private admin API (reports, bans, contact messages) ----------
+const adminFails = new Map(); // ip -> [timestamps]
+function adminAuthorized(req) {
+  if (!ADMIN_ON) return false;
+  const given = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  const a = require('crypto').createHash('sha256').update(given).digest();
+  const b = require('crypto').createHash('sha256').update(ADMIN_KEY).digest();
+  return require('crypto').timingSafeEqual(a, b);
+}
+function readJson(req, max = 10_000) {
+  return new Promise((resolve) => {
+    let body = '';
+    req.on('data', (ch) => { body += ch; if (body.length > max) { req.destroy(); resolve(null); } });
+    req.on('end', () => { try { resolve(JSON.parse(body || '{}')); } catch { resolve(null); } });
+  });
+}
+async function handleAdmin(req, res) {
+  const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
+  if (!ADMIN_ON) return json(404, { error: 'Admin is off. Set ADMIN_KEY (24+ characters) to turn it on.' });
+  const ip = clientIp(req), now = Date.now();
+  const fails = (adminFails.get(ip) || []).filter((t) => now - t < 15 * 60 * 1000);
+  if (fails.length >= 10) return json(429, { error: 'Too many wrong keys. Try again in 15 minutes.' });
+  if (!adminAuthorized(req)) { fails.push(now); adminFails.set(ip, fails); return json(401, { error: 'Wrong admin key.' }); }
+  const route = req.url.split('?')[0];
+  try {
+    if (req.method === 'GET' && route === '/admin/api/overview') {
+      const [reports, contacts, banList] = await Promise.all([db.listReports(300), db.listContacts(100), db.listBans()]);
+      const ids = [...new Set(reports.flatMap((r) => [r.reporter, r.reported]).concat(banList.map((b) => b.user_id)))].filter((x) => x && x !== 'deleted-account');
+      const users = Object.fromEntries((await db.users(ids)).map((u) => [u.id, { username: u.username, avatar: u.avatar }]));
+      return json(200, { reports, contacts, bans: banList, users, online: [...online.keys()] });
+    }
+    if (req.method === 'POST' && (route === '/admin/api/ban' || route === '/admin/api/unban')) {
+      const m = await readJson(req);
+      const userId = m && String(m.userId || '');
+      if (!userId) return json(400, { error: 'userId missing' });
+      if (route === '/admin/api/unban') { await banUser(userId, 0, 'lifted by admin'); return json(200, { ok: true }); }
+      const days = Math.min(3650, Math.max(1, Number(m.days) || 7));
+      await banUser(userId, days * DAY, String(m.reason || 'admin').slice(0, 200));
+      return json(200, { ok: true });
+    }
+    return json(404, { error: 'not found' });
+  } catch (e) {
+    console.error('admin error:', e.message);
+    return json(500, { error: 'server error' });
+  }
+}
+
+// ---------- bans (kept in the database, so they survive restarts) ----------
+async function banUser(userId, ms, reason) {
+  const until = ms > 0 ? Date.now() + ms : 0;
+  if (until) bans.set(userId, until); else bans.delete(userId);
+  await db.setBan(userId, until, reason);
+  if (!until) return;
+  console.log(`BAN: ${userId} for ${Math.round(ms / 3600000)}h (${reason})`);
+  for (const id of online.get(userId) || []) {
+    const c = clients.get(id);
+    if (!c) continue;
+    endSession(c, 'left'); removeFromQueues(c);
+    send(c, { type: 'banned', minutes: Math.ceil(ms / 60000) });
+  }
+}
+function banMinutesLeft(userId) {
+  const until = bans.get(userId);
+  return until && until > Date.now() ? Math.ceil((until - Date.now()) / 60000) : 0;
 }
 
 // ---------- static data ----------
@@ -266,16 +350,38 @@ function strike(c, category) {
   c.strikes = (c.strikes || 0) + 1;
   send(c, { type: 'moderated', category, strikes: c.strikes });
   if (c.strikes >= 3) {
-    bans.set(c.user.id, Date.now() + 10 * 60 * 1000);
     c.strikes = 0;
-    endSession(c, 'left');
-    removeFromQueues(c);
-    send(c, { type: 'banned', minutes: 10 });
+    banUser(c.user.id, 10 * 60 * 1000, 'automatic: 3 messages blocked by moderation');
   }
+}
+
+// Automatic action on reports, until a person reviews them on the admin page.
+// Each different person who reports counts once; reports of threats or of a minor count twice.
+// 3 points in 24 hours = 24-hour ban. 6 points in 7 days = 7-day ban.
+async function autoModerate(userId) {
+  const now = Date.now();
+  const week = await db.reportsAgainst(userId, now - 7 * DAY);
+  const score = (rows) => {
+    const by = new Map();
+    for (const r of rows) {
+      if (r.reporter === 'deleted-account') continue;
+      const w = r.reason === 'threats' || r.reason === 'underage' ? 2 : 1;
+      by.set(r.reporter, Math.max(by.get(r.reporter) || 0, w));
+    }
+    return [...by.values()].reduce((a, b) => a + b, 0);
+  };
+  const dayScore = score(week.filter((r) => r.ts >= now - DAY)), weekScore = score(week);
+  const left = banMinutesLeft(userId);
+  if (weekScore >= 6 && left < 6 * 24 * 60) await banUser(userId, 7 * DAY, `automatic: reported by several people this week (score ${weekScore})`);
+  else if (dayScore >= 3 && left < 60) await banUser(userId, DAY, `automatic: reported by several people today (score ${dayScore})`);
 }
 
 // ---------- websocket ----------
 const GATED = new Set(['find', 'next', 'report', 'chat', 'react', 'dm-send', 'friend-add', 'friend-request', 'call-friend', 'game', 'profile', 'voice-request', 'contact']);
+// Talking to anyone needs the current Terms accepted (18+ confirmed). Reporting and contacting us never does.
+const NEEDS_TERMS = new Set(['find', 'next', 'chat', 'react', 'dm-send', 'friend-add', 'friend-request', 'call-friend', 'game', 'voice-request']);
+// Banned people can still report, contact us, read and delete their data, but not talk to anyone.
+const BLOCKED_WHEN_BANNED = new Set(['find', 'next', 'chat', 'react', 'dm-send', 'friend-add', 'friend-request', 'call-friend', 'game', 'voice-request', 'call-answer']);
 const CONTACT_TOPICS = new Set(['question', 'idea', 'bug', 'safety', 'other']);
 
 function onConnection(ws, req) {
@@ -337,6 +443,8 @@ async function handle(c, m) {
       memberCount++;
     }
     c.user = user;
+    const ban = await db.getBan(user.id);
+    if (ban) bans.set(user.id, ban.until);
     c.blocks = new Set(await db.blocks(user.id));
     if (!online.has(user.id)) { online.set(user.id, new Set()); notifyFriendsPresence(user.id, true); }
     online.get(user.id).add(c.id);
@@ -351,6 +459,34 @@ async function handle(c, m) {
     c.verified = await verifyTurnstile(m.token, c.ip);
     return send(c, { type: 'verified', ok: c.verified });
   }
+  if (m.type === 'accept-terms') {
+    // The page only sends this after the visitor entered an 18+ birth year and ticked the Terms box.
+    if (m.version !== TERMS_VERSION || m.adult !== true) return;
+    c.user.termsVersion = TERMS_VERSION; // set before the await so a 'find' right after is allowed
+    await db.acceptTerms(c.user.id, TERMS_VERSION);
+    for (const id of online.get(c.user.id) || []) { const o = clients.get(id); if (o) o.user.termsVersion = TERMS_VERSION; }
+    return send(c, { type: 'terms-ok', version: TERMS_VERSION });
+  }
+  if (m.type === 'delete-account') {
+    if (m.confirm !== 'DELETE') return;
+    const userId = c.user.id;
+    const conns = [...(online.get(userId) || [])].map((id) => clients.get(id)).filter(Boolean);
+    for (const o of conns) { endSession(o, 'left'); removeFromQueues(o); }
+    const rows = await db.friendships(userId);
+    await db.deleteUser(userId);
+    bans.delete(userId); recent.delete(userId);
+    for (const f of rows) pushFriends(f.a === userId ? f.b : f.a);
+    console.log(`ACCOUNT DELETED: ${userId}`);
+    for (const o of conns) { send(o, { type: 'account-deleted' }); o.user = null; }
+    online.delete(userId);
+    statsSoon();
+    return;
+  }
+  if (BLOCKED_WHEN_BANNED.has(m.type)) {
+    const left = banMinutesLeft(c.user.id);
+    if (left) return send(c, { type: 'banned', minutes: left });
+  }
+  if (NEEDS_TERMS.has(m.type) && c.user.termsVersion !== TERMS_VERSION) return send(c, { type: 'need-terms', version: TERMS_VERSION });
   if (GATED.has(m.type)) {
     if (!c.verified) return send(c, { type: 'need-verify' });
     const now = Date.now();
@@ -383,8 +519,6 @@ async function handle(c, m) {
 
     // --- random matching ---
     case 'find': {
-      const until = bans.get(c.user.id);
-      if (until && until > Date.now()) return send(c, { type: 'banned', minutes: Math.ceil((until - Date.now()) / 60000) });
       const pr = m.prefs || {};
       c.mode = m.mode === 'text' ? 'text' : 'voice';
       c.prefs = {
@@ -468,13 +602,24 @@ async function handle(c, m) {
       break;
     case 'report': {
       const target = p ? p.user.id : String(m.userId || '');
-      if (!target) break;
+      if (!target || target === c.user.id) break;
+      // You can only report someone you actually talked to: your current partner, someone from your
+      // recent chats, or a friend. This stops people mass-reporting random accounts to get them banned.
+      if (!p) {
+        const met = (recent.get(c.user.id) || []).some((r) => r.userId === target) || (await areFriends(c.user.id, target));
+        if (!met) return send(c, { type: 'toast', key: 'userNotFound' });
+      }
+      const reason = REPORT_REASONS.has(m.reason) ? m.reason : 'other';
+      const details = String(m.details || '').trim().slice(0, 500);
+      const context = String(m.context || '').slice(0, 2000);
       c.sessionBlocks.add(target);
-      await db.addReport({ reporter: c.user.id, reported: target, reason: String(m.reason || '').slice(0, 100), context: String(m.context || '').slice(0, 2000) });
-      console.log(`REPORT: ${displayName(c)} reported ${target} (${m.reason})`);
+      await db.addReport({ reporter: c.user.id, reported: target, reason, context: details ? `Reporter's note: ${details}\n---\n${context}` : context });
+      console.log(`REPORT: ${displayName(c)} reported ${target} (${reason})`);
       if (m.block) { await db.block(c.user.id, target); c.blocks.add(target); }
       if (p && p.user.id === target) { endSession(c, 'next'); if (c.sessionKind === 'random') enqueue(c); }
       send(c, { type: 'toast', key: 'reported' });
+      if (reason === 'selfharm' || reason === 'threats') send(c, { type: 'safety-help', reason });
+      await autoModerate(target);
       break;
     }
 
@@ -650,6 +795,10 @@ for (const s of servers) new WebSocketServer({ server: s, maxPayload: 1_700_000 
   try {
     await db.init();
     memberCount = await db.countUsers();
+    for (const b of await db.listBans()) bans.set(b.user_id, b.until);
+    // retention: reports and contact messages older than 12 months are deleted (checked daily)
+    const purge = () => db.purgeOld(Date.now() - 365 * DAY).catch((e) => console.error('purge failed:', e.message));
+    purge(); setInterval(purge, DAY).unref();
   } catch (e) {
     console.error('Database failed to start:', e.message);
     process.exit(1);
@@ -659,6 +808,8 @@ for (const s of servers) new WebSocketServer({ server: s, maxPayload: 1_700_000 
     console.log(`Storage: ${db.kind === 'postgres' ? 'Postgres database' : 'local file data/db.json (set DATABASE_URL for a real database)'} · ${memberCount} members`);
     console.log(`AI moderation: ${mod.aiEnabled ? `on (${mod.MODEL})` : 'off — set ANTHROPIC_API_KEY to turn it on (word filter is always on)'}`);
     console.log(TURNSTILE_SECRET === TEST_SECRET ? 'Cloudflare Turnstile: TEST keys (everyone passes).' : 'Cloudflare Turnstile: real keys active.');
+    console.log(ADMIN_ON ? 'Admin page: on (/admin.html)' : 'Admin page: off — set ADMIN_KEY (24+ characters) to review reports');
+    console.log(TURN_URL ? 'Calls: relayed through TURN (IP addresses hidden from strangers)' : 'Calls: direct (set TURN_URL so strangers cannot see each other\'s IP address)');
   });
   if (httpsServer) {
     httpsServer.listen(HTTPS_PORT, () => {
