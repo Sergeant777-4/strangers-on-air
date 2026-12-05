@@ -881,10 +881,31 @@ $('nextBtn').addEventListener('click', (e) => { ripple(e); next(); });
 $('stopBtn').addEventListener('click', stop);
 
 // ----- chat messages -----
+// Only plain base64 images are shown; anything else (e.g. text hidden after the image data) is ignored.
+const SAFE_IMAGE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+// Full-size view in a lightbox on this page; the image is set as a property, never written as HTML.
+function openImage(src) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'img-view';
+  dlg.setAttribute('aria-label', 'Image');
+  const big = document.createElement('img'); big.src = src; big.alt = '';
+  const close = document.createElement('button'); close.type = 'button'; close.className = 'img-view-close'; close.textContent = '×'; close.setAttribute('aria-label', 'Close');
+  const shut = () => { if (dlg.open) dlg.close(); dlg.remove(); };
+  close.onclick = shut;
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) shut(); });
+  dlg.addEventListener('close', () => dlg.remove()); // Esc key
+  dlg.append(close, big);
+  document.body.append(dlg);
+  dlg.showModal();
+}
 function addMsg(box, { id, who, text, ts, image }) {
   const d = el('div', 'msg ' + who);
   if (id != null) d.dataset.id = id;
-  if (image) { const img = el('img'); img.src = image; img.alt = ''; img.loading = 'lazy'; img.onclick = () => window.open().document.write(`<img src="${image}" style="max-width:100%">`); d.append(img); }
+  if (image && SAFE_IMAGE.test(image)) {
+    const img = el('img'); img.src = image; img.alt = ''; img.loading = 'lazy';
+    img.onclick = () => openImage(image);
+    d.append(img);
+  }
   d.append(el('span', 'txt', text || ''));
   if (ts && who !== 'sys') d.append(el('time', null, fmtTime(ts)));
   box.appendChild(d);

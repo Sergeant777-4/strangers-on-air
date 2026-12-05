@@ -56,7 +56,12 @@ if (TURN_URL) {
 
 function clientIp(req) {
   const sock = (req.socket.remoteAddress || '').replace('::ffff:', '');
-  if (process.env.RENDER) return String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || sock;
+  if (process.env.RENDER) {
+    // Render sits behind Cloudflare, which always overwrites CF-Connecting-IP with the visitor's real address.
+    // X-Forwarded-For's first entry can be typed in by the visitor, so it's only a fallback.
+    const cf = String(req.headers['cf-connecting-ip'] || req.headers['true-client-ip'] || '').trim();
+    return cf || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || sock;
+  }
   const local = sock === '127.0.0.1' || sock === '::1';
   return (local && req.headers['cf-connecting-ip']) || sock;
 }
@@ -65,10 +70,36 @@ function clientIp(req) {
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.json': 'application/json',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
+};
+// Security headers sent with every response.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://challenges.cloudflare.com", // no inline scripts, no eval
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "connect-src 'self' wss: ws:",
+  'frame-src https://challenges.cloudflare.com',
+  "frame-ancestors 'none'", // nobody can show this site inside their own page
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join('; ');
+const SECURITY_HEADERS = {
+  'Content-Security-Policy': CSP,
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'microphone=(self), camera=(), geolocation=(), payment=(), usb=()',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  ...(process.env.RENDER ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}),
 };
 let memberCount = 0;
 
 function serveStatic(req, res) {
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
   if (req.url === '/config') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ turnstileSiteKey: TURNSTILE_SITE_KEY, iceServers: ICE_SERVERS, aiModeration: mod.aiEnabled }));
@@ -524,7 +555,8 @@ async function handle(c, m) {
       let text = m.text ? mod.quickFilter(m.text, { allowContacts: true }).text : '';
       let image = '';
       if (m.image) {
-        if (typeof m.image !== 'string' || m.image.length > 1_400_000 || !/^data:image\/(png|jpeg|webp|gif);base64,/.test(m.image)) {
+        // the WHOLE string must be base64 image data — nothing extra may be hidden after it
+        if (typeof m.image !== 'string' || m.image.length > 1_400_000 || !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(m.image)) {
           return send(c, { type: 'toast', key: 'imageTooBig' });
         }
         const v = await mod.checkImage(m.image);

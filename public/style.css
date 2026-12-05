@@ -1194,3 +1194,9 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 .sess.ended .topic, .sess.ended .toolbar, .sess.ended .reactions, .sess.ended .composer { opacity: .45; pointer-events: none; }
 .sess.ended .call-end { opacity: .35; pointer-events: none; box-shadow: none; }
 .sess.ended .notice { color: var(--lp-ink); font-weight: 600; }
+
+/* full-size image viewer (replaces opening images in a new window) */
+dialog.img-view { padding: 0; border: 0; background: transparent; max-width: min(92vw, 1100px); max-height: 90vh; overflow: visible; }
+dialog.img-view::backdrop { background: rgba(5, 8, 16, .82); }
+dialog.img-view img { display: block; max-width: min(92vw, 1100px); max-height: 90vh; border-radius: 12px; }
+.img-view-close { position: absolute; top: -14px; right: -14px; width: 40px; height: 40px; border-radius: 50%; background: #fff; color: #111; font: 600 24px/1 var(--font-lp); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
