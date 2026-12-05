@@ -16,7 +16,7 @@ code{background:var(--cream);padding:1px 6px;border-radius:5px}
 .sidebar{position:fixed;inset:0 auto 0 0;width:250px;background:var(--ink);color:var(--cream);padding:20px 14px;overflow:auto;z-index:6;display:flex;flex-direction:column}
 .brand{font-size:20px;font-weight:850;padding:5px 10px 24px;letter-spacing:-.8px;white-space:nowrap}.brand b{color:var(--sand)}
 .brand i{font-style:normal;background:var(--cream);color:var(--ink);padding:6px 8px;border-radius:12px;margin-right:8px}
-.brand.dark{color:var(--ink);padding:0 0 16px}.brand.dark b{color:var(--rose)}.brand.dark i{background:var(--ink);color:var(--cream)}
+.brand.on-light{color:var(--ink);padding:0 0 16px}.brand.on-light b{color:var(--rose)}.brand.on-light i{background:var(--ink);color:var(--cream)}
 .nav-label{font-size:9px;letter-spacing:1.5px;color:#b29cae;font-weight:800;padding:14px 10px 6px}
 .nav button{display:flex;width:100%;border:0;background:transparent;color:#e6d8e4;text-align:left;padding:10px;border-radius:10px;margin:2px 0;font-size:12px;font-weight:650;gap:10px;align-items:center}
 .nav button:hover{background:#ffffff12}.nav button.active{background:var(--cream);color:var(--ink)}
@@ -133,3 +133,4 @@ pre{white-space:pre-wrap;word-break:break-word;margin:6px 0 0;font:11px/1.5 ui-m
 @media(max-width:720px){.sidebar{transform:translateX(-100%);transition:.2s;width:255px}.sidebar.open{transform:none;box-shadow:0 0 0 100vmax #1e141c66}.main{margin:0}.top{height:60px;padding:0 14px}.mobilemenu{display:inline-block}.wrap{padding:18px 12px}.head{align-items:flex-start;flex-direction:column}.head>.btn,.head>.select{width:100%}.stats{gap:9px}.stat{padding:12px}.value{font-size:22px}.search{min-width:120px;flex:1}.online,.top .avatar,.crumb .site{display:none}.top .row{gap:8px}}
 @media(prefers-reduced-motion:reduce){.sidebar,.toast{transition:none}}
 #charts{grid-template-columns:1fr 1fr}@media(max-width:1050px){#charts{grid-template-columns:1fr}}
+.brand-logo{display:block;width:198px;height:auto;max-width:100%}.brand:has(.brand-logo){padding:2px 4px 18px}.brand.on-light:has(.brand-logo){padding:0 0 14px}
