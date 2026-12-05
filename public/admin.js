@@ -68,8 +68,16 @@ function refresh(after) { if (after) after(); else loadTab(); loadBadges(); }
 
 // ---------- tabs ----------
 document.querySelectorAll('.side button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+const TAB_NAMES = { overview: 'Dashboard', activity: 'Activity', users: 'Users', reports: 'Reports', bans: 'Bans', messages: 'Messages' };
+function setMenu(open) { $('sidebar').classList.toggle('open', open); $('menu').setAttribute('aria-expanded', String(open)); }
+$('menu').addEventListener('click', () => setMenu(!$('sidebar').classList.contains('open')));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+document.querySelector('.main').addEventListener('click', (e) => { if ($('sidebar').classList.contains('open') && !e.target.closest('#menu')) setMenu(false); });
 function showTab(name) {
   tab = name;
+  $('crumb').textContent = TAB_NAMES[name] || 'Dashboard';
+  setMenu(false);
+  window.scrollTo({ top: 0 });
   document.querySelectorAll('.side button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
   document.querySelectorAll('.tab').forEach((s) => { s.hidden = s.id !== 'tab-' + name; });
   loadTab();
@@ -83,21 +91,24 @@ function loadTab() {
 async function loadOverview() {
   const d = await api('live');
   lastOverview = d;
-  $('updated').textContent = 'Updated ' + new Date(d.now).toLocaleTimeString();
+  const h = new Date().getHours();
+  $('greet').textContent = (h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + ', Admin.';
+  $('updated').textContent = '· Updated ' + new Date(d.now).toLocaleTimeString();
   const k = $('kpis'); k.replaceChildren();
   const tiles = [
-    ['Online now', d.usersOnline, `${d.connections} open connections`],
-    ['Calls right now', d.activeCalls, ''],
-    ['Waiting for a match', d.waiting.voice + d.waiting.text, `${d.waiting.voice} voice · ${d.waiting.text} text`],
-    ['Open reports', d.openReports, 'need a look', d.openReports > 0],
-    ['Active bans', d.activeBans, ''],
-    ['New accounts today', d.newToday, ''],
-    ['Peak online today', d.peakToday, ''],
-    ['Accounts in total', d.members, ''],
+    ['◉', 'Online now', d.usersOnline, `${d.connections} open connections`],
+    ['☏', 'Calls right now', d.activeCalls, 'voice and text'],
+    ['⇄', 'Waiting for a match', d.waiting.voice + d.waiting.text, `${d.waiting.voice} voice · ${d.waiting.text} text`],
+    ['⚑', 'Open reports', d.openReports, d.openReports ? 'need a look' : 'all clear', d.openReports > 0],
+    ['⊘', 'Active bans', d.activeBans, 'right now'],
+    ['＋', 'New accounts today', d.newToday, 'since midnight (UTC)'],
+    ['▲', 'Peak online today', d.peakToday, 'most at once'],
+    ['♙', 'Accounts in total', d.members, 'all time'],
   ];
-  for (const [label, v, sub, alert] of tiles) {
+  for (const [ico, label, v, sub, alert] of tiles) {
     const t = el('div', null, 'kpi' + (alert ? ' alert' : ''));
-    t.append(el('div', String(v), 'v'), el('div', label, 'l'));
+    const top = el('div', null, 'kpi-top'); top.append(el('span', label), el('span', ico, 'kpi-ico'));
+    t.append(top, el('div', String(v), 'v'));
     if (sub) t.append(el('div', sub, 'l'));
     k.append(t);
   }
@@ -289,12 +300,12 @@ async function loadMessages() {
 // ---------- activity charts ----------
 // One small chart per measure (single series each, so the title names it — no legend needed).
 const CHARTS = [
-  ['calls', 'Calls started', '#2f6fd6', 'calls'],
-  ['new_users', 'New accounts', '#2f6fd6', 'new accounts'],
-  ['peak_online', 'Peak people online', '#2f6fd6', 'people at peak'],
+  ['calls', 'Calls started', '#8b4a8f', 'calls'],
+  ['new_users', 'New accounts', '#8b4a8f', 'new accounts'],
+  ['peak_online', 'Peak people online', '#8b4a8f', 'people at peak'],
   ['reports', 'Reports', '#c2410c', 'reports'],
   ['bans', 'Bans', '#c2410c', 'bans'],
-  ['voice', 'Voice calls', '#2f6fd6', 'voice calls'],
+  ['voice', 'Voice calls', '#8b4a8f', 'voice calls'],
 ];
 let statsRows = [];
 $('rangeFilter').addEventListener('click', (e) => {

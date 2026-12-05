@@ -4,107 +4,124 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Admin dashboard · Strangers on Air</title>
+  <meta name="theme-color" content="#1e141c" />
+  <title>Admin · Strangers on Air</title>
   <link rel="icon" href="logo-mark.svg" />
   <link rel="stylesheet" href="admin.css" />
 </head>
 <body>
-  <header class="top">
-    <img src="logo-mark.svg" width="30" height="30" alt="" />
-    <h1>Strangers on Air <span>Admin dashboard</span></h1>
-    <span class="live" id="liveDot" hidden><i></i> Live</span>
-    <button id="logout" class="ghost" hidden>Log out</button>
-  </header>
-
-  <section id="login" class="card login">
-    <h2>Sign in</h2>
-    <p class="muted">Enter the <code>ADMIN_KEY</code> you set in Render's environment settings. It's kept in this browser tab only and forgotten when you close it.</p>
-    <form id="loginForm" class="row">
-      <label for="key" class="sr">Admin key</label>
-      <input id="key" type="password" autocomplete="off" placeholder="Admin key" />
-      <button class="dark">Open dashboard</button>
-    </form>
-    <p id="err" class="err" role="alert"></p>
+  <!-- SIGN IN -->
+  <section id="login" class="login">
+    <div class="login-card">
+      <div class="brand dark"><img src="logo-mark.svg" width="34" height="34" alt="" /> <span>Strangers <b>on Air</b></span></div>
+      <div class="eyebrow">Admin control centre</div>
+      <h1>Sign in</h1>
+      <p class="sub">Enter the <code>ADMIN_KEY</code> you set in Render's environment settings. It's kept in this browser tab only and forgotten when you close it.</p>
+      <form id="loginForm" class="row">
+        <label for="key" class="sr">Admin key</label>
+        <input id="key" type="password" autocomplete="off" placeholder="Admin key" />
+        <button class="btn primary">Open dashboard</button>
+      </form>
+      <p id="err" class="err" role="alert"></p>
+    </div>
   </section>
 
-  <div id="app" class="layout" hidden>
-    <nav class="side" aria-label="Dashboard sections">
-      <button data-tab="overview" class="on">Overview</button>
-      <button data-tab="reports">Reports <b class="badge" id="badgeReports" hidden>0</b></button>
-      <button data-tab="users">Users</button>
-      <button data-tab="bans">Bans <b class="badge soft" id="badgeBans" hidden>0</b></button>
-      <button data-tab="messages">Messages</button>
-      <button data-tab="activity">Activity</button>
-    </nav>
+  <div id="app" hidden>
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><img src="logo-mark.svg" width="30" height="30" alt="" /> <span>Strangers <b>on Air</b></span></div>
+      <nav class="side" aria-label="Dashboard sections">
+        <div class="nav-label">Overview</div>
+        <button data-tab="overview" class="on"><i aria-hidden="true">▦</i> Dashboard</button>
+        <button data-tab="activity"><i aria-hidden="true">▥</i> Activity</button>
+        <div class="nav-label">User management</div>
+        <button data-tab="users"><i aria-hidden="true">♙</i> Users</button>
+        <button data-tab="reports"><i aria-hidden="true">⚑</i> Reports <b class="badge" id="badgeReports" hidden>0</b></button>
+        <button data-tab="bans"><i aria-hidden="true">⊘</i> Bans <b class="badge soft" id="badgeBans" hidden>0</b></button>
+        <div class="nav-label">Support</div>
+        <button data-tab="messages"><i aria-hidden="true">✉</i> Messages</button>
+      </nav>
+      <div class="me"><div class="avatar">A</div><div><b>Administrator</b><small>Signed in with key</small></div></div>
+    </aside>
 
-    <main>
-      <!-- OVERVIEW -->
-      <section class="tab" id="tab-overview">
-        <div class="head"><h2>Overview</h2><span class="muted" id="updated"></span></div>
-        <div class="kpis" id="kpis"></div>
-        <div class="grid2">
-          <div class="card">
-            <h3>System health</h3>
-            <ul class="health" id="health"></ul>
-          </div>
-          <div class="card">
-            <h3>Server</h3>
-            <dl class="facts" id="server"></dl>
-          </div>
+    <div class="main">
+      <header class="top">
+        <div class="row">
+          <button class="btn line menu" id="menu" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+          <div class="crumb"><span class="crumb-site">Strangers on Air / </span><strong id="crumb">Dashboard</strong></div>
         </div>
-        <div class="card">
-          <h3>Calls happening now</h3>
-          <div class="scroll"><table><thead><tr><th>Type</th><th>Person A</th><th>Person B</th><th>Length</th><th></th></tr></thead><tbody id="sessions"></tbody></table></div>
+        <div class="row">
+          <span class="online" id="liveDot" hidden><i></i> LIVE</span>
+          <button id="logout" class="btn line" hidden>Log out</button>
         </div>
-      </section>
+      </header>
 
-      <!-- REPORTS -->
-      <section class="tab" id="tab-reports" hidden>
-        <div class="head"><h2>Reports</h2>
-          <div class="chips" id="reportFilter" role="group" aria-label="Show">
-            <button data-f="open" class="on">Open</button><button data-f="handled">Handled</button><button data-f="dismissed">Dismissed</button><button data-f="all">All</button>
+      <main class="wrap">
+        <!-- OVERVIEW -->
+        <section class="tab" id="tab-overview">
+          <div class="head"><div><div class="eyebrow">Platform overview</div><h1 id="greet">Hello, Admin.</h1><p class="sub">Here's what's happening on Strangers on Air right now. <span id="updated"></span></p></div></div>
+          <div class="kpis" id="kpis"></div>
+          <div class="grid2">
+            <div class="panel">
+              <div class="panel-head"><div><div class="panel-title">System health</div><div class="sub">What's set up and what still needs your attention</div></div></div>
+              <ul class="health" id="health"></ul>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><div><div class="panel-title">Server</div><div class="sub">The machine running the site</div></div></div>
+              <dl class="facts" id="server"></dl>
+            </div>
           </div>
-        </div>
-        <p class="muted">Threats and underage reports are marked in red. Banning ends the person's current call straight away.</p>
-        <div class="card"><div class="scroll"><table><thead><tr><th>When</th><th>Reported</th><th>Reason</th><th>By</th><th>Details</th><th>Actions</th></tr></thead><tbody id="reports"></tbody></table></div></div>
-      </section>
-
-      <!-- USERS -->
-      <section class="tab" id="tab-users" hidden>
-        <div class="head"><h2>Users</h2></div>
-        <form id="userForm" class="row card">
-          <label for="userQ" class="sr">Username, account ID or IP address</label>
-          <input id="userQ" placeholder="Username, account ID or IP address" autocomplete="off" />
-          <button class="dark">Look up</button>
-        </form>
-        <p id="userErr" class="err" role="alert"></p>
-        <div id="userView"></div>
-      </section>
-
-      <!-- BANS -->
-      <section class="tab" id="tab-bans" hidden>
-        <div class="head"><h2>Active bans</h2></div>
-        <div class="card"><div class="scroll"><table><thead><tr><th>Account</th><th>Until</th><th>Reason</th><th></th></tr></thead><tbody id="bans"></tbody></table></div></div>
-      </section>
-
-      <!-- MESSAGES -->
-      <section class="tab" id="tab-messages" hidden>
-        <div class="head"><h2>Contact messages</h2></div>
-        <div class="card"><div class="scroll"><table><thead><tr><th>When</th><th>Topic</th><th>From</th><th>Message</th></tr></thead><tbody id="contacts"></tbody></table></div></div>
-      </section>
-
-      <!-- ACTIVITY -->
-      <section class="tab" id="tab-activity" hidden>
-        <div class="head"><h2>Activity</h2>
-          <div class="chips" id="rangeFilter" role="group" aria-label="Time range">
-            <button data-d="7">7 days</button><button data-d="30" class="on">30 days</button><button data-d="90">90 days</button>
+          <div class="panel">
+            <div class="panel-head"><div><div class="panel-title">Calls happening now</div><div class="sub">Who is talking to whom, and for how long</div></div></div>
+            <div class="scroll"><table><thead><tr><th>Type</th><th>Person A</th><th>Person B</th><th>Length</th><th></th></tr></thead><tbody id="sessions"></tbody></table></div>
           </div>
-        </div>
-        <p class="muted" id="statsNote"></p>
-        <div class="charts" id="charts"></div>
-        <div class="card"><button class="ghost" id="tableToggle" aria-expanded="false">Show as table</button><div id="statsTable" hidden></div></div>
-      </section>
-    </main>
+        </section>
+
+        <!-- ACTIVITY -->
+        <section class="tab" id="tab-activity" hidden>
+          <div class="head"><div><div class="eyebrow">Insights</div><h1>Activity</h1><p class="sub" id="statsNote"></p></div>
+            <div class="chips" id="rangeFilter" role="group" aria-label="Time range">
+              <button data-d="7">7 days</button><button data-d="30" class="on">30 days</button><button data-d="90">90 days</button>
+            </div>
+          </div>
+          <div class="charts" id="charts"></div>
+          <div class="panel"><button class="btn line" id="tableToggle" aria-expanded="false">Show as table</button><div id="statsTable" hidden></div></div>
+        </section>
+
+        <!-- USERS -->
+        <section class="tab" id="tab-users" hidden>
+          <div class="head"><div><div class="eyebrow">User management</div><h1>Users</h1><p class="sub">Look up an account by username, account ID or IP address.</p></div></div>
+          <form id="userForm" class="panel row">
+            <label for="userQ" class="sr">Username, account ID or IP address</label>
+            <input id="userQ" placeholder="Username, account ID or IP address" autocomplete="off" />
+            <button class="btn primary">Look up</button>
+          </form>
+          <p id="userErr" class="err" role="alert"></p>
+          <div id="userView"></div>
+        </section>
+
+        <!-- REPORTS -->
+        <section class="tab" id="tab-reports" hidden>
+          <div class="head"><div><div class="eyebrow">Trust &amp; safety</div><h1>Reports</h1><p class="sub">Threats and underage reports are marked in red. Banning ends the person's current call straight away.</p></div>
+            <div class="chips" id="reportFilter" role="group" aria-label="Show">
+              <button data-f="open" class="on">Open</button><button data-f="handled">Handled</button><button data-f="dismissed">Dismissed</button><button data-f="all">All</button>
+            </div>
+          </div>
+          <div class="panel"><div class="scroll"><table><thead><tr><th>When</th><th>Reported</th><th>Reason</th><th>By</th><th>Details</th><th>Actions</th></tr></thead><tbody id="reports"></tbody></table></div></div>
+        </section>
+
+        <!-- BANS -->
+        <section class="tab" id="tab-bans" hidden>
+          <div class="head"><div><div class="eyebrow">User management</div><h1>Active bans</h1><p class="sub">Everyone who can't talk to anyone right now, and until when.</p></div></div>
+          <div class="panel"><div class="scroll"><table><thead><tr><th>Account</th><th>Until</th><th>Reason</th><th></th></tr></thead><tbody id="bans"></tbody></table></div></div>
+        </section>
+
+        <!-- MESSAGES -->
+        <section class="tab" id="tab-messages" hidden>
+          <div class="head"><div><div class="eyebrow">Help desk</div><h1>Contact messages</h1><p class="sub">Messages sent through the site's contact form.</p></div></div>
+          <div class="panel"><div class="scroll"><table><thead><tr><th>When</th><th>Topic</th><th>From</th><th>Message</th></tr></thead><tbody id="contacts"></tbody></table></div></div>
+        </section>
+      </main>
+    </div>
   </div>
 
   <div class="tip" id="tip" role="tooltip" hidden></div>
