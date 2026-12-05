@@ -4,63 +4,110 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Admin · Strangers on Air</title>
-  <style>
-    :root { --bg: #f4ede8; --card: #fff; --ink: #1e1616; --muted: #6b5d59; --line: #e2d5cc; --red: #c62828; --green: #1b7f45; }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-    header { display: flex; align-items: center; gap: 12px; padding: 14px 22px; background: #1e1616; color: #fff; }
-    header h1 { font-size: 17px; margin: 0; flex: 1; }
-    main { max-width: 1200px; margin: 0 auto; padding: 22px; display: grid; gap: 22px; }
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
-    h2 { font-size: 16px; margin: 0 0 12px; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; vertical-align: top; padding: 9px 8px; border-bottom: 1px solid var(--line); }
-    th { font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
-    button { font: inherit; border-radius: 8px; border: 1px solid var(--line); background: #fff; padding: 6px 10px; cursor: pointer; min-height: 32px; }
-    button.red { background: var(--red); color: #fff; border-color: var(--red); }
-    button.dark { background: #1e1616; color: #fff; border-color: #1e1616; }
-    input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); min-width: 280px; }
-    .muted { color: var(--muted); }
-    .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: #f0e6df; }
-    .tag.high { background: #fde2e2; color: var(--red); font-weight: 600; }
-    .tag.on { background: #dcf3e5; color: var(--green); }
-    .tag.ban { background: #1e1616; color: #fff; }
-    pre { white-space: pre-wrap; word-break: break-word; margin: 6px 0 0; font: 12.5px/1.45 ui-monospace, Consolas, monospace; background: #faf6f3; padding: 8px; border-radius: 8px; max-height: 220px; overflow: auto; }
-    details summary { cursor: pointer; color: var(--muted); }
-    .actions { display: flex; flex-wrap: wrap; gap: 6px; }
-    #login { max-width: 520px; margin: 60px auto; }
-    #err { color: var(--red); min-height: 20px; }
-    .stats { display: flex; gap: 22px; flex-wrap: wrap; }
-    .stats b { font-size: 22px; display: block; }
-  </style>
+  <title>Admin dashboard · Strangers on Air</title>
+  <link rel="icon" href="logo-mark.svg" />
+  <link rel="stylesheet" href="admin.css" />
 </head>
 <body>
-  <header><h1>Strangers on Air · Admin</h1><button id="refresh" hidden>Refresh</button><button id="logout" hidden>Log out</button></header>
+  <header class="top">
+    <img src="logo-mark.svg" width="30" height="30" alt="" />
+    <h1>Strangers on Air <span>Admin dashboard</span></h1>
+    <span class="live" id="liveDot" hidden><i></i> Live</span>
+    <button id="logout" class="ghost" hidden>Log out</button>
+  </header>
 
-  <section id="login" class="card">
-    <h2>Admin sign-in</h2>
-    <p class="muted">Enter the ADMIN_KEY you set in Render's environment settings. It stays in this browser tab only.</p>
-    <form id="loginForm" class="actions"><label for="key" hidden>Admin key</label><input id="key" type="password" autocomplete="off" placeholder="Admin key" /><button class="dark">Open</button></form>
-    <p id="err" role="alert"></p>
+  <section id="login" class="card login">
+    <h2>Sign in</h2>
+    <p class="muted">Enter the <code>ADMIN_KEY</code> you set in Render's environment settings. It's kept in this browser tab only and forgotten when you close it.</p>
+    <form id="loginForm" class="row">
+      <label for="key" class="sr">Admin key</label>
+      <input id="key" type="password" autocomplete="off" placeholder="Admin key" />
+      <button class="dark">Open dashboard</button>
+    </form>
+    <p id="err" class="err" role="alert"></p>
   </section>
 
-  <main id="app" hidden>
-    <section class="card"><div class="stats" id="stats"></div></section>
-    <section class="card">
-      <h2>Reports (newest first)</h2>
-      <p class="muted">Threats and underage reports are marked in red. Banning ends their current chat straight away.</p>
-      <div style="overflow-x:auto"><table><thead><tr><th>When</th><th>Reported</th><th>Reason</th><th>By</th><th>Details</th><th>Action</th></tr></thead><tbody id="reports"></tbody></table></div>
-    </section>
-    <section class="card">
-      <h2>Active bans</h2>
-      <table><thead><tr><th>Account</th><th>Until</th><th>Reason</th><th></th></tr></thead><tbody id="bans"></tbody></table>
-    </section>
-    <section class="card">
-      <h2>Contact messages</h2>
-      <table><thead><tr><th>When</th><th>Topic</th><th>From</th><th>Message</th></tr></thead><tbody id="contacts"></tbody></table>
-    </section>
-  </main>
+  <div id="app" class="layout" hidden>
+    <nav class="side" aria-label="Dashboard sections">
+      <button data-tab="overview" class="on">Overview</button>
+      <button data-tab="reports">Reports <b class="badge" id="badgeReports" hidden>0</b></button>
+      <button data-tab="users">Users</button>
+      <button data-tab="bans">Bans <b class="badge soft" id="badgeBans" hidden>0</b></button>
+      <button data-tab="messages">Messages</button>
+      <button data-tab="activity">Activity</button>
+    </nav>
+
+    <main>
+      <!-- OVERVIEW -->
+      <section class="tab" id="tab-overview">
+        <div class="head"><h2>Overview</h2><span class="muted" id="updated"></span></div>
+        <div class="kpis" id="kpis"></div>
+        <div class="grid2">
+          <div class="card">
+            <h3>System health</h3>
+            <ul class="health" id="health"></ul>
+          </div>
+          <div class="card">
+            <h3>Server</h3>
+            <dl class="facts" id="server"></dl>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Calls happening now</h3>
+          <div class="scroll"><table><thead><tr><th>Type</th><th>Person A</th><th>Person B</th><th>Length</th><th></th></tr></thead><tbody id="sessions"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- REPORTS -->
+      <section class="tab" id="tab-reports" hidden>
+        <div class="head"><h2>Reports</h2>
+          <div class="chips" id="reportFilter" role="group" aria-label="Show">
+            <button data-f="open" class="on">Open</button><button data-f="handled">Handled</button><button data-f="dismissed">Dismissed</button><button data-f="all">All</button>
+          </div>
+        </div>
+        <p class="muted">Threats and underage reports are marked in red. Banning ends the person's current call straight away.</p>
+        <div class="card"><div class="scroll"><table><thead><tr><th>When</th><th>Reported</th><th>Reason</th><th>By</th><th>Details</th><th>Actions</th></tr></thead><tbody id="reports"></tbody></table></div></div>
+      </section>
+
+      <!-- USERS -->
+      <section class="tab" id="tab-users" hidden>
+        <div class="head"><h2>Users</h2></div>
+        <form id="userForm" class="row card">
+          <label for="userQ" class="sr">Username or account ID</label>
+          <input id="userQ" placeholder="Username or account ID" autocomplete="off" />
+          <button class="dark">Look up</button>
+        </form>
+        <p id="userErr" class="err" role="alert"></p>
+        <div id="userView"></div>
+      </section>
+
+      <!-- BANS -->
+      <section class="tab" id="tab-bans" hidden>
+        <div class="head"><h2>Active bans</h2></div>
+        <div class="card"><div class="scroll"><table><thead><tr><th>Account</th><th>Until</th><th>Reason</th><th></th></tr></thead><tbody id="bans"></tbody></table></div></div>
+      </section>
+
+      <!-- MESSAGES -->
+      <section class="tab" id="tab-messages" hidden>
+        <div class="head"><h2>Contact messages</h2></div>
+        <div class="card"><div class="scroll"><table><thead><tr><th>When</th><th>Topic</th><th>From</th><th>Message</th></tr></thead><tbody id="contacts"></tbody></table></div></div>
+      </section>
+
+      <!-- ACTIVITY -->
+      <section class="tab" id="tab-activity" hidden>
+        <div class="head"><h2>Activity</h2>
+          <div class="chips" id="rangeFilter" role="group" aria-label="Time range">
+            <button data-d="7">7 days</button><button data-d="30" class="on">30 days</button><button data-d="90">90 days</button>
+          </div>
+        </div>
+        <p class="muted" id="statsNote"></p>
+        <div class="charts" id="charts"></div>
+        <div class="card"><button class="ghost" id="tableToggle" aria-expanded="false">Show as table</button><div id="statsTable" hidden></div></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="tip" id="tip" role="tooltip" hidden></div>
   <script src="admin.js"></script>
 </body>
 </html>

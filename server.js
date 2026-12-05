@@ -173,11 +173,100 @@ async function handleAdmin(req, res) {
       await banUser(userId, days * DAY, String(m.reason || 'admin').slice(0, 200));
       return json(200, { ok: true });
     }
+    // --- live monitor ---
+    if (req.method === 'GET' && route === '/admin/api/live') {
+      const sessions = [], seen = new Set();
+      for (const c of clients.values()) {
+        const p = partnerOf(c);
+        if (!p || seen.has(c.id) || !c.user || !p.user) continue;
+        seen.add(c.id); seen.add(p.id);
+        sessions.push({ mode: c.sessionMode, kind: c.sessionKind, since: c.sessionStart || 0,
+          a: { id: c.user.id, nick: displayName(c), avatar: c.user.avatar }, b: { id: p.user.id, nick: displayName(p), avatar: p.user.avatar } });
+      }
+      sessions.sort((x, y) => x.since - y.since);
+      let dbOk = true, dbMs = 0;
+      const t0 = Date.now();
+      try { await db.countUsers(); dbMs = Date.now() - t0; } catch { dbOk = false; }
+      const [openReports, banList, newToday] = await Promise.all([
+        db.listReports(500).then((rs) => rs.filter((r) => (r.status || 'open') === 'open').length),
+        db.listBans(),
+        db.newUsersSince(new Date(new Date().toISOString().slice(0, 10)).getTime()),
+      ]);
+      return json(200, {
+        now: Date.now(), uptime: Math.round(process.uptime()), memoryMb: Math.round(process.memoryUsage().rss / 1048576),
+        connections: clients.size, usersOnline: online.size, peakToday: peakToday.n,
+        waiting: { voice: queues.voice.length, text: queues.text.length },
+        activeCalls: sessions.length, sessions, members: memberCount, newToday, openReports, activeBans: banList.length,
+        health: {
+          database: { ok: dbOk, kind: db.kind, ms: dbMs, persistent: db.kind === 'postgres' },
+          botCheck: { ok: TURNSTILE_SECRET !== TEST_SECRET },
+          aiModeration: { ok: !!mod.aiEnabled },
+          callRelay: { ok: !!TURN_URL },
+          legalInfo: { ok: !!(LEGAL.operator && LEGAL.email && LEGAL.country) },
+        },
+      });
+    }
+    if (req.method === 'GET' && route === '/admin/api/stats') {
+      const days = Math.min(365, Math.max(7, Number(new URL(req.url, 'http://x').searchParams.get('days')) || 30));
+      const from = new Date(Date.now() - (days - 1) * DAY).toISOString().slice(0, 10);
+      return json(200, { days, from, rows: await db.statsSince(from) });
+    }
+    if (req.method === 'GET' && route === '/admin/api/user') {
+      const qy = String(new URL(req.url, 'http://x').searchParams.get('q') || '').trim().replace(/^@/, '').slice(0, 60);
+      if (!qy) return json(400, { error: 'Type a username or account ID.' });
+      const u = (await db.adminUser(qy)) || (await db.userByName(qy).then((x) => x && db.adminUser(x.id)));
+      if (!u) return json(404, { error: 'No account found.' });
+      const [reports, madeCount, ban, friends] = await Promise.all([db.reportsAbout(u.id), db.reportsMadeCount(u.id), db.getBan(u.id), db.friendships(u.id)]);
+      const conns = [...(online.get(u.id) || [])].map((id) => clients.get(id)).filter(Boolean);
+      const inCall = conns.find((c) => c.partner);
+      return json(200, {
+        user: u, ban, reports, reportsMade: madeCount, friends: friends.filter((f) => f.status === 'accepted').length,
+        online: conns.length > 0, connections: conns.length, searching: conns.some((c) => queues.voice.includes(c.id) || queues.text.includes(c.id)),
+        inCall: inCall ? { mode: inCall.sessionMode, kind: inCall.sessionKind, since: inCall.sessionStart, with: partnerOf(inCall) && displayName(partnerOf(inCall)) } : null,
+      });
+    }
+    if (req.method === 'POST' && route === '/admin/api/report-status') {
+      const m = await readJson(req);
+      if (!m || !['open', 'handled', 'dismissed'].includes(m.status)) return json(400, { error: 'bad status' });
+      await db.setReportStatus(Number(m.id), m.status);
+      return json(200, { ok: true });
+    }
+    if (req.method === 'POST' && ['/admin/api/end-session', '/admin/api/disconnect', '/admin/api/delete-user'].includes(route)) {
+      const m = await readJson(req);
+      const userId = m && String(m.userId || '');
+      if (!userId) return json(400, { error: 'userId missing' });
+      const conns = [...(online.get(userId) || [])].map((id) => clients.get(id)).filter(Boolean);
+      if (route === '/admin/api/end-session') {
+        for (const c of conns) { if (c.partner) { endSession(c, 'left'); send(c, { type: 'partner-left', reason: 'left', kind: c.sessionKind }); } removeFromQueues(c); }
+        console.log(`ADMIN: ended calls of ${userId}`);
+      } else if (route === '/admin/api/disconnect') {
+        for (const c of conns) c.ws.close(4000, 'Disconnected by moderator');
+        console.log(`ADMIN: disconnected ${userId}`);
+      } else {
+        await deleteAccount(userId);
+        console.log(`ADMIN: deleted account ${userId}`);
+      }
+      return json(200, { ok: true, affected: conns.length });
+    }
     return json(404, { error: 'not found' });
   } catch (e) {
     console.error('admin error:', e.message);
     return json(500, { error: 'server error' });
   }
+}
+
+// Delete an account and its data (used by "Delete my account" and by the admin dashboard).
+async function deleteAccount(userId) {
+  const conns = [...(online.get(userId) || [])].map((id) => clients.get(id)).filter(Boolean);
+  for (const o of conns) { endSession(o, 'left'); removeFromQueues(o); }
+  const rows = await db.friendships(userId);
+  await db.deleteUser(userId);
+  bans.delete(userId); recent.delete(userId);
+  for (const f of rows) pushFriends(f.a === userId ? f.b : f.a);
+  console.log(`ACCOUNT DELETED: ${userId}`);
+  for (const o of conns) { send(o, { type: 'account-deleted' }); o.user = null; }
+  online.delete(userId);
+  statsSoon();
 }
 
 // ---------- bans (kept in the database, so they survive restarts) ----------
@@ -187,6 +276,7 @@ async function banUser(userId, ms, reason) {
   await db.setBan(userId, until, reason);
   if (!until) return;
   console.log(`BAN: ${userId} for ${Math.round(ms / 3600000)}h (${reason})`);
+  db.bumpStat('bans').catch(() => {});
   for (const id of online.get(userId) || []) {
     const c = clients.get(id);
     if (!c) continue;
@@ -237,7 +327,11 @@ function sendUser(userId, msg) { for (const id of online.get(userId) || []) send
 const displayName = (c) => (c.user && c.user.username) || c.nick;
 const partnerOf = (c) => clients.get(c.partner);
 
+let peakToday = { day: '', n: 0 };
 function broadcastStats() {
+  const day = new Date().toISOString().slice(0, 10);
+  if (peakToday.day !== day) peakToday = { day, n: 0 };
+  if (online.size > peakToday.n) { peakToday.n = online.size; db.setPeak(online.size).catch(() => {}); }
   const msg = { type: 'stats', online: clients.size, waiting: queues.voice.length + queues.text.length, members: memberCount };
   for (const c of clients.values()) send(c, msg);
 }
@@ -298,6 +392,9 @@ function startSession(a, b, { kind, mode }) {
     list.unshift({ userId: y.user.id, nick: displayName(y), avatar: y.user.avatar, ts: Date.now() });
     recent.set(x.user.id, list.slice(0, 20));
   }
+  a.sessionStart = b.sessionStart = Date.now();
+  db.bumpStat('calls').catch(() => {});
+  db.bumpStat(mode === 'voice' ? 'voice' : 'text_chats').catch(() => {});
   const topic = pick(TOPICS);
   const common = kind === 'random' ? shared(a, b) : [];
   const seconds = kind === 'random' && mode === 'voice' ? ROUND_SECONDS : 0;
@@ -441,6 +538,7 @@ async function handle(c, m) {
       const created = await db.createUser({ avatar: pick(AVATARS) });
       user = created.user; token = created.token;
       memberCount++;
+      db.bumpStat('new_users').catch(() => {});
     }
     c.user = user;
     const ban = await db.getBan(user.id);
@@ -469,17 +567,7 @@ async function handle(c, m) {
   }
   if (m.type === 'delete-account') {
     if (m.confirm !== 'DELETE') return;
-    const userId = c.user.id;
-    const conns = [...(online.get(userId) || [])].map((id) => clients.get(id)).filter(Boolean);
-    for (const o of conns) { endSession(o, 'left'); removeFromQueues(o); }
-    const rows = await db.friendships(userId);
-    await db.deleteUser(userId);
-    bans.delete(userId); recent.delete(userId);
-    for (const f of rows) pushFriends(f.a === userId ? f.b : f.a);
-    console.log(`ACCOUNT DELETED: ${userId}`);
-    for (const o of conns) { send(o, { type: 'account-deleted' }); o.user = null; }
-    online.delete(userId);
-    statsSoon();
+    await deleteAccount(c.user.id);
     return;
   }
   if (BLOCKED_WHEN_BANNED.has(m.type)) {
@@ -615,6 +703,7 @@ async function handle(c, m) {
       c.sessionBlocks.add(target);
       await db.addReport({ reporter: c.user.id, reported: target, reason, context: details ? `Reporter's note: ${details}\n---\n${context}` : context });
       console.log(`REPORT: ${displayName(c)} reported ${target} (${reason})`);
+      db.bumpStat('reports').catch(() => {});
       if (m.block) { await db.block(c.user.id, target); c.blocks.add(target); }
       if (p && p.user.id === target) { endSession(c, 'next'); if (c.sessionKind === 'random') enqueue(c); }
       send(c, { type: 'toast', key: 'reported' });

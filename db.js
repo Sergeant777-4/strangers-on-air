@@ -12,6 +12,13 @@ const hash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const pair = (a, b) => (a < b ? [a, b] : [b, a]);
 
 const PROFILE_FIELDS = ['username', 'avatar', 'gender', 'country', 'interests', 'bio'];
+// Daily counters for the admin dashboard (one row per UTC day).
+const STAT_FIELDS = ['calls', 'voice', 'text_chats', 'reports', 'bans', 'new_users'];
+const today = () => new Date().toISOString().slice(0, 10);
+const emptyDay = (day) => ({ day, calls: 0, voice: 0, text_chats: 0, reports: 0, bans: 0, new_users: 0, peak_online: 0 });
+const REPORT_STATUSES = ['open', 'handled', 'dismissed'];
+// Fuller account details, for the admin dashboard only (never sent to other users).
+const adminUser = (u) => u && { ...publicUser(u), createdAt: Number(u.created_at) || 0, termsAt: Number(u.terms_at) || 0 };
 
 function publicUser(u) {
   if (!u) return null;
@@ -25,7 +32,7 @@ function publicUser(u) {
 // ---------------- JSON file store ----------------
 function jsonStore(file) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  let d = { users: [], friends: [], messages: [], blocks: [], reports: [], contacts: [], bans: [], seq: 1 };
+  let d = { users: [], friends: [], messages: [], blocks: [], reports: [], contacts: [], bans: [], stats: {}, seq: 1 };
   try { d = { ...d, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch {}
   let dirty = false;
   const save = () => { dirty = true; };
@@ -116,6 +123,27 @@ function jsonStore(file) {
       d.contacts = (d.contacts || []).filter((c) => c.userId !== id);
       save();
     },
+    // --- admin dashboard ---
+    async bumpStat(field, n = 1) {
+      if (!STAT_FIELDS.includes(field)) return;
+      const k = today(); d.stats = d.stats || {};
+      const row = d.stats[k] || (d.stats[k] = emptyDay(k)); row[field] += n; save();
+    },
+    async setPeak(n) {
+      const k = today(); d.stats = d.stats || {};
+      const row = d.stats[k] || (d.stats[k] = emptyDay(k));
+      if (n > row.peak_online) { row.peak_online = n; save(); }
+    },
+    async statsSince(fromDay) { return Object.values(d.stats || {}).filter((r) => r.day >= fromDay).sort((a, b) => (a.day < b.day ? -1 : 1)); },
+    async setReportStatus(id, status) {
+      if (!REPORT_STATUSES.includes(status)) return;
+      const r = d.reports.find((x) => x.id === id); if (r) { r.status = status; r.handled_at = Date.now(); save(); }
+    },
+    async adminUser(id) { return adminUser(byId(id)); },
+    async reportsAbout(id) { return d.reports.filter((r) => r.reported === id).reverse(); },
+    async reportsMadeCount(id) { return d.reports.filter((r) => r.reporter === id).length; },
+    async newUsersSince(ts) { return d.users.filter((u) => (u.created_at || 0) >= ts).length; },
+
     // Retention: reports and contact messages are kept for 12 months.
     async purgeOld(before) {
       d.reports = d.reports.filter((r) => r.ts >= before);
@@ -151,6 +179,10 @@ function pgStore(url) {
         alter table users add column if not exists terms_at bigint;
         create table if not exists bans (user_id text primary key, until bigint, reason text, ts bigint);
         create index if not exists reports_reported on reports (reported, ts);
+        alter table reports add column if not exists status text default 'open';
+        alter table reports add column if not exists handled_at bigint;
+        create table if not exists daily_stats (day text primary key, calls int default 0, voice int default 0, text_chats int default 0,
+          reports int default 0, bans int default 0, new_users int default 0, peak_online int default 0);
       `);
     },
     async createUser(defaults) {
@@ -248,6 +280,29 @@ function pgStore(url) {
       await q('delete from contacts where user_id=$1', [id]);
       await q('delete from users where id=$1', [id]);
     },
+    // --- admin dashboard ---
+    async bumpStat(field, n = 1) {
+      if (!STAT_FIELDS.includes(field)) return; // field names come only from this fixed list
+      await q(`insert into daily_stats (day, ${field}) values ($1, $2)
+        on conflict (day) do update set ${field} = daily_stats.${field} + excluded.${field}`, [today(), n]);
+    },
+    async setPeak(n) {
+      await q(`insert into daily_stats (day, peak_online) values ($1, $2)
+        on conflict (day) do update set peak_online = greatest(daily_stats.peak_online, excluded.peak_online)`, [today(), n]);
+    },
+    async statsSince(fromDay) { const r = await q('select * from daily_stats where day >= $1 order by day', [fromDay]); return r.rows; },
+    async setReportStatus(id, status) {
+      if (!REPORT_STATUSES.includes(status)) return;
+      await q('update reports set status=$1, handled_at=$2 where id=$3', [status, Date.now(), id]);
+    },
+    async adminUser(id) { const r = await q('select * from users where id=$1', [id]); return r.rows[0] ? adminUser({ ...r.rows[0], interests: r.rows[0].interests || [] }) : null; },
+    async reportsAbout(id) {
+      const r = await q('select * from reports where reported=$1 order by id desc limit 100', [id]);
+      return r.rows.map((x) => ({ ...x, id: Number(x.id), ts: Number(x.ts) }));
+    },
+    async reportsMadeCount(id) { const r = await q('select count(*)::int as n from reports where reporter=$1', [id]); return r.rows[0].n; },
+    async newUsersSince(ts) { const r = await q('select count(*)::int as n from users where created_at >= $1', [ts]); return r.rows[0].n; },
+
     async purgeOld(before) {
       await q('delete from reports where ts < $1', [before]);
       await q('delete from contacts where ts < $1', [before]);
