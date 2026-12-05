@@ -100,6 +100,14 @@ let memberCount = 0;
 
 function serveStatic(req, res) {
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+  if (req.url === '/ipcheck') { // TEMPORARY: shows a visitor only their own address as the server sees it
+    const h = req.headers;
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({
+      used: clientIp(req), socket: req.socket.remoteAddress, renderEnv: !!process.env.RENDER,
+      xff: h['x-forwarded-for'] || null, cf: h['cf-connecting-ip'] || null, trueClient: h['true-client-ip'] || null, realIp: h['x-real-ip'] || null,
+    }));
+  }
   if (req.url === '/config') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ turnstileSiteKey: TURNSTILE_SITE_KEY, iceServers: ICE_SERVERS, aiModeration: mod.aiEnabled }));
