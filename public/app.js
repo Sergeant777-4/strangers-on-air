@@ -368,14 +368,15 @@ $('countryDlg').addEventListener('close', () => {
 let pendingToken = null, turnstileId = null;
 function shield(text, cls) { $('shieldStatus').textContent = text; $('shieldStatus').className = 'shield-status ' + (cls || ''); }
 // ----- age gate + Terms -----
-// The birth year is checked here on the device and never sent. Under-18s are locked out on this device for 30 days.
+// The birth year is checked here on the device and never sent. An under-18 year keeps the start buttons locked (no waiting period).
 let termsVersion = '';
 const THIS_YEAR = new Date().getFullYear();
 {
   const sel = $('birthYear');
   for (let y = THIS_YEAR; y >= THIS_YEAR - 100; y--) sel.append(new Option(String(y), String(y)));
 }
-function ageLocked() { const until = store.get('soa-age-lock', 0); return until > Date.now(); }
+function ageLocked() { return false; } // the old 30-day lock was removed
+try { localStorage.removeItem('soa-age-lock'); } catch {} // free anyone who was locked before
 function ageConfirmed() { return !!termsVersion && store.get('soa-age-ok', '') === termsVersion; }
 function ageOk() {
   if (ageLocked()) return false;
@@ -396,11 +397,12 @@ function showAgeState() {
     msg.hidden = false; msg.className = 'age-msg ok'; msg.textContent = '✓ Age confirmed';
     return;
   }
+  const y = Number(sel.value);
+  if (y && THIS_YEAR - y < 18) { msg.hidden = false; msg.className = 'age-msg bad'; msg.textContent = 'Sorry, Strangers on Air is only for adults (18+).'; return; }
   msg.hidden = true;
 }
 $('birthYear').addEventListener('change', () => {
   const y = Number($('birthYear').value);
-  if (y && THIS_YEAR - y < 18) store.set('soa-age-lock', Date.now() + 30 * 24 * 60 * 60 * 1000);
   showAgeState(); updateStart();
 });
 // This device already passed the age check and accepted these Terms, but the server lost it
