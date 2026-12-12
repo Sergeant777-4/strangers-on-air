@@ -456,15 +456,16 @@ function updateStart() {
   }
 }
 // The Cloudflare widget is drawn only when the Start page is shown (it can't run while hidden).
+// The Cloudflare check is the first thing people see: a full-screen gate in front of the site.
 let turnstileSiteKey = null;
 function renderTurnstile() {
-  if (turnstileId !== null || !window.turnstile || !turnstileSiteKey || view !== 'start') return;
+  if (turnstileId !== null || !window.turnstile || !turnstileSiteKey) return;
   turnstileId = turnstile.render('#turnstile', {
     sitekey: turnstileSiteKey,
     theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
-    callback: (tok) => { pendingToken = tok; shield('…'); sendToken(); },
+    callback: (tok) => { pendingToken = tok; shield('…'); gateMsg('Almost done…'); sendToken(); },
     'expired-callback': () => turnstile.reset(turnstileId),
-    'error-callback': () => shield('Cloudflare check failed. Reload the page.', 'bad'),
+    'error-callback': () => { shield('Cloudflare check failed. Reload the page.', 'bad'); gateFail("Cloudflare couldn't check your browser. Reload the page, or turn off a VPN or ad blocker and try again."); },
   });
 }
 window.onTurnstileLoad = async () => {
@@ -473,7 +474,7 @@ window.onTurnstileLoad = async () => {
   renderTurnstile();
 };
 function sendToken() { if (pendingToken && me && ws && ws.readyState === 1) { send({ type: 'verify', token: pendingToken }); pendingToken = null; } }
-function needVerifyAgain() { verified = false; updateStart(); shield(t('checking')); if (window.turnstile && turnstileId !== null) turnstile.reset(turnstileId); }
+function needVerifyAgain() { verified = false; updateStart(); shield(t('checking')); openGate(); if (window.turnstile && turnstileId !== null) turnstile.reset(turnstileId); }
 fetch('/config').then((r) => r.json()).then((cfg) => {
   if (Array.isArray(cfg.iceServers) && cfg.iceServers.length) ICE = { iceServers: cfg.iceServers };
   // With a relay (TURN) server, never connect directly, so strangers can't see each other's IP address.
@@ -529,7 +530,7 @@ async function handle(m) {
       break;
     case 'verified':
       verified = m.ok; updateStart();
-      if (m.ok) shield(t('verified'), 'ok'); else { shield(t('checkFailed'), 'bad'); setTimeout(needVerifyAgain, 1500); }
+      if (m.ok) { shield(t('verified'), 'ok'); closeGate(); } else { shield(t('checkFailed'), 'bad'); gateMsg('The check failed. Trying again…', 'bad'); setTimeout(needVerifyAgain, 1500); }
       break;
     case 'need-verify':
       if (S.active) endLocalSession(false);
@@ -1443,7 +1444,8 @@ $('deleteAccount').addEventListener('click', () => {
   if (typed.trim().toUpperCase() !== 'DELETE') { toast('Not deleted. You need to type DELETE.'); return; }
   send({ type: 'delete-account', confirm: 'DELETE' });
 });
-if (!store.get('soa-rules-seen', false) && !params.has('preview')) setTimeout(() => { $('rulesDlg').showModal(); store.set('soa-rules-seen', true); }, 700);
+// first visit: show the house rules once the Cloudflare check has let the person in
+function showRulesOnce() { if (!store.get('soa-rules-seen', false) && !params.has('preview') && !$('rulesDlg').open) setTimeout(() => { $('rulesDlg').showModal(); store.set('soa-rules-seen', true); }, 500); }
 document.addEventListener('keydown', (e) => {
   if (view !== 'session' || !S.active) return;
   if (e.target.closest('input, textarea, select, dialog')) return;
@@ -1514,7 +1516,35 @@ function contactDone(ok) {
 document.querySelectorAll('[data-start-nav]').forEach((b) => b.addEventListener('click', () => $('navStart').click()));
 document.querySelectorAll('[data-scroll]').forEach((b) => b.addEventListener('click', () => setTimeout(() => $(b.dataset.scroll).scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' }), 80)));
 
+// ----- full-screen Cloudflare gate -----
+let gateTimer = null;
+function gateMsg(text, cls) {
+  const s = $('gateStatus'); s.className = 'gate-status ' + (cls || ''); s.textContent = '';
+  if (!cls) s.append(el('span', 'gate-spin'));
+  s.append(text);
+}
+function gateFail(text) { gateMsg(text, 'bad'); $('gateRetry').hidden = false; }
+function openGate() {
+  $('gate').hidden = false; $('gate').classList.remove('done');
+  document.body.classList.add('gated');
+  document.querySelector('.shell').inert = true;
+  $('gateRetry').hidden = true; gateMsg('Checking…');
+  clearTimeout(gateTimer);
+  gateTimer = setTimeout(() => { if (!verified) gateFail('This is taking longer than usual. Check your internet connection, then reload.'); }, 25000);
+}
+function closeGate() {
+  clearTimeout(gateTimer);
+  if ($('gate').hidden) return;
+  document.querySelector('.shell').inert = false;
+  document.body.classList.remove('gated');
+  $('gate').classList.add('done');
+  setTimeout(() => { if (verified) $('gate').hidden = true; }, 450);
+  showRulesOnce();
+}
+$('gateRetry').addEventListener('click', () => location.reload());
+
 // ================= start =================
+openGate();
 document.body.classList.add('on-home');
 I18N.apply();
 renderStatic();

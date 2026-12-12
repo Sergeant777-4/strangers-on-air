@@ -64,6 +64,20 @@
 
   <canvas id="globe" aria-hidden="true"></canvas>
 
+  <!-- ============ CLOUDFLARE CHECK: shown first, before the site ============ -->
+  <div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gateTitle" aria-describedby="gateText">
+    <div class="gate-card">
+      <img class="gate-logo" src="logo-mark.svg" width="56" height="56" alt="" />
+      <p class="gate-brand">Strangers on Air</p>
+      <h1 class="gate-title" id="gateTitle">Checking you're human</h1>
+      <p class="gate-text" id="gateText">A quick security check by Cloudflare keeps bots and spam out. It usually takes a few seconds.</p>
+      <div id="turnstile" class="gate-widget"></div>
+      <p class="gate-status" id="gateStatus" role="status" aria-live="polite"><span class="gate-spin" aria-hidden="true"></span>Checking…</p>
+      <button type="button" class="lp-btn lp-btn-dark gate-retry" id="gateRetry" hidden>Reload and try again</button>
+      <p class="gate-fine"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg> Protected by Cloudflare Turnstile · 18+ only</p>
+    </div>
+  </div>
+
   <div class="shell">
     <!-- ============ HEADER ============ -->
     <header class="top">
@@ -244,7 +258,6 @@
           <div class="check-box">
             <div class="shield-badge depth" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg></div>
             <div class="shield">
-              <div id="turnstile"></div>
               <div class="shield-status" id="shieldStatus" role="status" data-i18n="checking">Checking you're human (Cloudflare)…</div>
             </div>
           </div>
