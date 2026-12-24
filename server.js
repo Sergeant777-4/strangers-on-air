@@ -15,6 +15,15 @@ const HTTPS_PORT = process.env.HTTPS_PORT || 3443;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const CERT_FILE = path.join(__dirname, 'certs', 'dev.pfx');
 const ROUND_SECONDS = 180;
+const EXCHANGE_SECONDS = 600; // language exchange: 5 minutes in each language
+const EXCHANGE_LANGS = new Set(['en', 'ar', 'fr', 'es', 'de', 'tr', 'pt', 'ru', 'it', 'hi', 'ur', 'id', 'ja', 'ko', 'zh', 'fa', 'nl', 'pl', 'sw']);
+function exchangePrefs(x) {
+  if (!x || typeof x !== 'object') return null;
+  const speak = String(x.speak || ''), learn = String(x.learn || '');
+  if (!EXCHANGE_LANGS.has(speak) || !EXCHANGE_LANGS.has(learn) || speak === learn) return null;
+  const level = ['beginner', 'intermediate', 'fluent'].includes(x.level) ? x.level : 'beginner';
+  return { speak, learn, level };
+}
 
 let fileConfig = {};
 try { fileConfig = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8')); } catch {}
@@ -107,7 +116,7 @@ const SECURITY_HEADERS = {
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'microphone=(self), camera=(), geolocation=(), payment=(), usb=()',
+  'Permissions-Policy': 'microphone=(self), camera=(self), geolocation=(), payment=(), usb=()',
   'Cross-Origin-Opener-Policy': 'same-origin',
   ...(process.env.RENDER ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}),
 };
@@ -385,7 +394,11 @@ function compatible(a, b) {
   if (a.id === b.id || a.user.id === b.user.id) return false;
   if (a.blocks.has(b.user.id) || b.blocks.has(a.user.id)) return false;
   if (a.sessionBlocks.has(b.user.id) || b.sessionBlocks.has(a.user.id)) return false;
-  if (a.prefs.lang !== b.prefs.lang && a.prefs.lang !== 'any' && b.prefs.lang !== 'any') return false;
+  // language exchange: only with another learner whose languages are the mirror of yours
+  const ax = a.prefs.exchange, bx = b.prefs.exchange;
+  if (!!ax !== !!bx) return false;
+  if (ax && (ax.speak !== bx.learn || ax.learn !== bx.speak)) return false;
+  if (!ax && a.prefs.lang !== b.prefs.lang && a.prefs.lang !== 'any' && b.prefs.lang !== 'any') return false;
   return wants(a, b) && wants(b, a);
 }
 function tryMatch(c) {
@@ -414,7 +427,7 @@ function partnerInfo(c) {
 function startSession(a, b, { kind, mode }) {
   a.partner = b.id; b.partner = a.id;
   for (const [x, y] of [[a, b], [b, a]]) {
-    x.lastPartner = y.user.id; x.extend = false; x.friendAsk = false; x.voiceAsk = false; x.sessionMode = mode; x.sessionKind = kind;
+    x.lastPartner = y.user.id; x.extend = false; x.friendAsk = false; x.voiceAsk = false; x.videoAsk = false; x.videoReady = false; x.role = x === a ? 'caller' : 'callee'; x.sessionMode = mode; x.sessionKind = kind;
     const list = (recent.get(x.user.id) || []).filter((r) => r.userId !== y.user.id);
     list.unshift({ userId: y.user.id, nick: displayName(y), avatar: y.user.avatar, ts: Date.now() });
     recent.set(x.user.id, list.slice(0, 20));
@@ -424,9 +437,12 @@ function startSession(a, b, { kind, mode }) {
   db.bumpStat(mode === 'voice' ? 'voice' : 'text_chats').catch(() => {});
   const topic = pick(TOPICS);
   const common = kind === 'random' ? shared(a, b) : [];
-  const seconds = kind === 'random' && mode === 'voice' ? ROUND_SECONDS : 0;
-  send(a, { type: 'matched', role: 'caller', partner: partnerInfo(b), topic, common, seconds, mode, kind });
-  send(b, { type: 'matched', role: 'callee', partner: partnerInfo(a), topic, common, seconds, mode, kind });
+  const exchange = kind === 'random' && a.prefs.exchange && b.prefs.exchange;
+  const seconds = kind === 'random' && mode === 'voice' ? (exchange ? EXCHANGE_SECONDS : ROUND_SECONDS) : 0;
+  // the caller's language is spoken first, then the timer switches to the callee's
+  const ex = (x) => exchange ? { speak: x.prefs.exchange.speak, learn: x.prefs.exchange.learn, level: x.prefs.exchange.level, first: a.prefs.exchange.speak } : null;
+  send(a, { type: 'matched', role: 'caller', partner: partnerInfo(b), topic, common, seconds, mode, kind, exchange: ex(a), partnerLevel: exchange ? b.prefs.exchange.level : null });
+  send(b, { type: 'matched', role: 'callee', partner: partnerInfo(a), topic, common, seconds, mode, kind, exchange: ex(b), partnerLevel: exchange ? a.prefs.exchange.level : null });
   console.log(`${kind} ${mode}: ${displayName(a)} <-> ${displayName(b)}`);
   statsSoon();
 }
@@ -501,11 +517,11 @@ async function autoModerate(userId) {
 }
 
 // ---------- websocket ----------
-const GATED = new Set(['find', 'next', 'report', 'chat', 'react', 'dm-send', 'friend-add', 'friend-request', 'call-friend', 'game', 'profile', 'voice-request', 'contact']);
+const GATED = new Set(['find', 'next', 'report', 'chat', 'react', 'dm-send', 'friend-add', 'friend-request', 'call-friend', 'game', 'profile', 'voice-request', 'video-request', 'contact']);
 // Talking to anyone needs the current Terms accepted (18+ confirmed). Reporting and contacting us never does.
-const NEEDS_TERMS = new Set(['find', 'next', 'chat', 'react', 'dm-send', 'friend-add', 'friend-request', 'call-friend', 'game', 'voice-request']);
+const NEEDS_TERMS = new Set(['find', 'next', 'chat', 'react', 'dm-send', 'friend-add', 'friend-request', 'call-friend', 'game', 'voice-request', 'video-request']);
 // Banned people can still report, contact us, read and delete their data, but not talk to anyone.
-const BLOCKED_WHEN_BANNED = new Set(['find', 'next', 'chat', 'react', 'dm-send', 'friend-add', 'friend-request', 'call-friend', 'game', 'voice-request', 'call-answer']);
+const BLOCKED_WHEN_BANNED = new Set(['find', 'next', 'chat', 'react', 'dm-send', 'friend-add', 'friend-request', 'call-friend', 'game', 'voice-request', 'video-request', 'call-answer']);
 const CONTACT_TOPICS = new Set(['question', 'idea', 'bug', 'safety', 'other']);
 
 function onConnection(ws, req) {
@@ -644,6 +660,7 @@ async function handle(c, m) {
         countries: countryList(pr.countries),
         exclude: countryList(pr.exclude),
         similarOnly: !!pr.similarOnly,
+        exchange: exchangePrefs(pr.exchange),
       };
       if (c.partner) endSession(c, 'next');
       enqueue(c);
@@ -709,12 +726,34 @@ async function handle(c, m) {
       if (p.voiceAsk) {
         c.voiceAsk = p.voiceAsk = false;
         c.sessionMode = p.sessionMode = 'voice';
+        c.role = 'caller'; p.role = 'callee';
         send(c, { type: 'voice-start', role: 'caller' });
         send(p, { type: 'voice-start', role: 'callee' });
       } else send(p, { type: 'voice-request' });
       break;
-    case 'friend-request':
-      if (p) await requestFriend(c, p.user.id);
+    // --- video (test): both people must agree, and either can turn it off at any time ---
+    case 'video-request':
+      if (!p || c.sessionMode !== 'voice') break;
+      c.videoAsk = true;
+      if (p.videoAsk) {
+        c.videoAsk = p.videoAsk = false; c.videoReady = p.videoReady = false;
+        send(c, { type: 'video-start' }); send(p, { type: 'video-start' });
+        db.bumpStat('video').catch(() => {});
+      } else send(p, { type: 'video-request' });
+      break;
+    case 'video-ready': // camera is on; once both are ready the caller renegotiates the call
+      if (!p) break;
+      c.videoReady = true;
+      if (p.videoReady) {
+        c.videoReady = p.videoReady = false;
+        send(c.role === 'caller' ? c : p, { type: 'video-offer' });
+      }
+      break;
+    case 'video-stop':
+      c.videoAsk = c.videoReady = false;
+      if (p) { p.videoAsk = p.videoReady = false; send(p, { type: 'video-stop' }); }
+      break;
+    case 'friend-request':      if (p) await requestFriend(c, p.user.id);
       break;
     case 'report': {
       const target = p ? p.user.id : String(m.userId || '');

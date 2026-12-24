@@ -455,7 +455,6 @@ function updateStart() {
     b.classList.add('pulse-once'); setTimeout(() => b.classList.remove('pulse-once'), 1600);
   }
 }
-// The Cloudflare widget is drawn only when the Start page is shown (it can't run while hidden).
 // The Cloudflare check is the first thing people see: a full-screen gate in front of the site.
 let turnstileSiteKey = null;
 function renderTurnstile() {
@@ -564,7 +563,7 @@ async function handle(m) {
       const mode = S.mode;
       endLocalSession(false);
       if (wasFriend) { go(dmWith ? 'friends' : 'home'); }
-      else { showSearching(mode); send({ type: 'find', mode, prefs }); }
+      else { showSearching(mode); send({ type: 'find', mode, prefs: findPrefs() }); }
       break;
     }
     case 'chat':
@@ -629,6 +628,16 @@ async function handle(m) {
       secondsLeft += m.seconds; roundTotal = secondsLeft;
       $('extendBtn').classList.remove('on'); $('extendBtn').disabled = false;
       notice(t('extended')); confetti(); sound('win'); tick(); break;
+    case 'video-request':
+      notice(`${S.partner ? S.partner.nick : 'Your partner'} wants to turn on video. Tap Video to agree.`);
+      $('videoBtn').classList.add('on'); sound('ping'); break;
+    case 'video-start': await onVideoStart(); break;
+    case 'video-offer':
+      if (pc) { const o = await pc.createOffer(); await pc.setLocalDescription(o); send({ type: 'signal', data: { sdp: pc.localDescription } }); }
+      break;
+    case 'video-stop':
+      if (videoOn) toast(`${S.partner ? S.partner.nick : 'Your partner'} turned video off`);
+      stopVideo(false); notice(''); break;
     case 'voice-request':
       notice(t('wantsVoice')); $('voiceBtn').classList.add('on'); sound('ping'); break;
 
@@ -780,7 +789,7 @@ async function startRTC(role) {
   startMyMeter();
   if (muted) send({ type: 'mute', muted: true });
   pc.onicecandidate = (e) => e.candidate && send({ type: 'signal', data: { candidate: e.candidate } });
-  pc.ontrack = (e) => { $('remoteAudio').srcObject = e.streams[0]; $('remoteAudio').play().catch(() => {}); startMeter(e.streams[0]); };
+  pc.ontrack = (e) => { if (e.track.kind === 'video') { $('remoteVideo').srcObject = e.streams[0] || new MediaStream([e.track]); return; } $('remoteAudio').srcObject = e.streams[0]; $('remoteAudio').play().catch(() => {}); startMeter(e.streams[0]); };
   pc.onconnectionstatechange = () => {
     if (!pc) return;
     if (pc.connectionState === 'connected' && !connected) {
@@ -820,6 +829,7 @@ async function onSignal(data) {
 function closeRTC() {
   connected = false;
   stopTimer(); stopMeter(); stopQuality(); keepAwake(false);
+  stopVideo(false); videoSender = null;
   if (pc) { pc.onconnectionstatechange = null; pc.close(); pc = null; }
   pendingIce = [];
   $('remoteAudio').srcObject = null;
@@ -869,7 +879,7 @@ function applySessionMode() {
   $('sessMode').textContent = S.mode === 'voice' ? (S.kind === 'friend' ? 'Friend call' : 'Voice call · messages open') : 'Text chat';
 }
 function showSearching(mode) {
-  closeRTC();
+  closeRTC(); stopExchange();
   saveRecord();
   Object.assign(S, { active: true, mode, kind: 'random', partner: null, searching: true, seconds: 0 });
   applySessionMode();
@@ -884,7 +894,7 @@ function showSearching(mode) {
   $('msgs').innerHTML = ''; $('typing').hidden = true;
   $('gamePanel').hidden = true;
   window.Games.reset();
-  ['extendBtn', 'friendBtn', 'reportBtn', 'voiceBtn', 'gamesBtn'].forEach((id) => { $(id).disabled = true; $(id).classList.remove('on'); });
+  ['extendBtn', 'friendBtn', 'reportBtn', 'voiceBtn', 'gamesBtn', 'videoBtn'].forEach((id) => { $(id).disabled = true; $(id).classList.remove('on'); });
   notice('');
   updateReturnPill();
 }
@@ -912,7 +922,8 @@ async function onMatched(m) {
   $('topic').textContent = m.topic;
   $('msgs').innerHTML = '';
   addMsg($('msgs'), { who: 'sys', text: t('matchedWith', { name: m.partner.nick }) });
-  ['extendBtn', 'friendBtn', 'reportBtn', 'voiceBtn', 'gamesBtn'].forEach((id) => { $(id).disabled = false; $(id).classList.remove('on'); });
+  startExchange(m);
+  ['extendBtn', 'friendBtn', 'reportBtn', 'voiceBtn', 'gamesBtn', 'videoBtn'].forEach((id) => { $(id).disabled = false; $(id).classList.remove('on'); });
   if (S.kind === 'friend' || friends.some((f) => f.user.id === m.partner.userId && f.status === 'accepted')) $('friendBtn').disabled = true;
   notice('');
   window.Games.reset();
@@ -931,7 +942,7 @@ async function onMatched(m) {
 }
 function endLocalSession(sendStop) {
   if (sendStop) send({ type: 'stop' });
-  closeRTC();
+  closeRTC(); stopExchange();
   saveRecord();
   Object.assign(S, { active: false, partner: null, searching: false });
   $('gamePanel').hidden = true;
@@ -958,7 +969,7 @@ function stop() {
   setStatus(wasSearching ? 'Search stopped' : 'Call ended');
   $('timer').textContent = '';
   if (!wasSearching) addMsg($('msgs'), { who: 'sys', text: who ? `You ended the call with ${who}` : 'Call ended' });
-  ['extendBtn', 'friendBtn', 'reportBtn', 'voiceBtn', 'gamesBtn'].forEach((id) => { $(id).disabled = true; $(id).classList.remove('on'); });
+  ['extendBtn', 'friendBtn', 'reportBtn', 'voiceBtn', 'gamesBtn', 'videoBtn'].forEach((id) => { $(id).disabled = true; $(id).classList.remove('on'); });
   notice('Press Call to talk to someone new');
   sound('leave');
 }
@@ -971,7 +982,7 @@ async function startRandom(mode, e) {
     try { await getMic(); } catch (err) { toast(t('micNeeded')); return; }
   }
   showSearching(mode);
-  send({ type: 'find', mode, prefs });
+  send({ type: 'find', mode, prefs: findPrefs() });
 }
 $('startVoice').addEventListener('click', (e) => startRandom('voice', e));
 $('startText').addEventListener('click', (e) => startRandom('text', e));
@@ -1103,7 +1114,7 @@ window.Games.init({
 $('shuffle').addEventListener('click', () => {
   const card = $('topicCard');
   card.classList.remove('flip'); void card.offsetWidth; card.classList.add('flip');
-  setTimeout(() => { $('topic').textContent = TOPICS_LOCAL[Math.floor(Math.random() * TOPICS_LOCAL.length)]; }, 200);
+  setTimeout(() => { $('topic').textContent = S.exchange ? learnPrompt() : TOPICS_LOCAL[Math.floor(Math.random() * TOPICS_LOCAL.length)]; }, 200);
 });
 $('reactions').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || !S.partner) return;
@@ -1516,6 +1527,257 @@ function contactDone(ok) {
 document.querySelectorAll('[data-start-nav]').forEach((b) => b.addEventListener('click', () => $('navStart').click()));
 document.querySelectorAll('[data-scroll]').forEach((b) => b.addEventListener('click', () => setTimeout(() => $(b.dataset.scroll).scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' }), 80)));
 
+// ================= language exchange (test) =================
+const EXCHANGE_HALF = 300; // seconds in each language
+const LEARN_PROMPTS = {
+  beginner: [
+    'Introduce yourself: your name, your city and one hobby.',
+    'Teach your partner 3 words you use every day.',
+    'Count from 1 to 10 together, then ask how old a family member is.',
+    'Ask your partner how to say "Nice to meet you" and "See you soon".',
+    'Describe what you ate today, slowly, using simple words.',
+    'Name 5 things you can see around you right now.',
+  ],
+  intermediate: [
+    'Describe your town to someone who has never been there.',
+    'Talk about your plans for the weekend.',
+    'Tell a short story about a trip you remember.',
+    'What is a common saying in your language? Explain what it means.',
+    'Describe your perfect day from morning to night.',
+    'What is a word in your language that has no direct translation?',
+  ],
+  fluent: [
+    'Pick a news story from your country and explain it in 2 minutes.',
+    'Debate: is it better to live in a big city or a small town?',
+    'Explain a tradition from your culture and where it comes from.',
+    'Tell a joke in the language you are learning, then explain why it is funny.',
+    'What do people abroad often get wrong about your country?',
+    'Teach your partner 3 slang words and when to use them.',
+  ],
+};
+let learn = Object.assign({ on: false, speak: '', learn: '', level: 'beginner' }, store.get('soa-learn', {}));
+let words = store.get('soa-words', []);
+let xTimer = null, xStart = 0, xPhase = -1;
+const langName = (l) => (l && langNames ? langNames.of(l) : l) || '';
+
+function findPrefs() {
+  const ok = learn.on && learn.speak && learn.learn && learn.speak !== learn.learn;
+  return Object.assign({}, prefs, { exchange: ok ? { speak: learn.speak, learn: learn.learn, level: learn.level } : null });
+}
+function renderLearn() {
+  const opts = LANGS.filter((l) => l !== 'any');
+  for (const id of ['learnSpeak', 'learnWant']) {
+    const s = $(id); s.innerHTML = '';
+    const none = el('option', null, 'Choose…'); none.value = ''; s.appendChild(none);
+    for (const l of opts) { const o = el('option', null, langName(l)); o.value = l; s.appendChild(o); }
+  }
+  if (!learn.speak) learn.speak = opts.includes(I18N.lang) ? I18N.lang : 'en';
+  $('learnSpeak').value = learn.speak; $('learnWant').value = learn.learn; $('learnLevel').value = learn.level;
+  $('learnOn').checked = learn.on;
+  updateLearn();
+}
+function updateLearn() {
+  $('learnFields').hidden = !learn.on;
+  $('learnBox').classList.toggle('on', learn.on);
+  const note = $('learnNote');
+  note.classList.remove('bad');
+  if (!learn.learn) note.textContent = 'Pick the language you want to practise.';
+  else if (learn.speak === learn.learn) { note.textContent = 'Choose two different languages.'; note.classList.add('bad'); }
+  else note.textContent = `You'll meet someone who speaks ${langName(learn.learn)} and is learning ${langName(learn.speak)}. Voice calls last 10 minutes: 5 in each language.`;
+  store.set('soa-learn', learn);
+}
+$('learnOn').addEventListener('change', () => { learn.on = $('learnOn').checked; updateLearn(); });
+$('learnSpeak').addEventListener('change', () => { learn.speak = $('learnSpeak').value; updateLearn(); });
+$('learnWant').addEventListener('change', () => { learn.learn = $('learnWant').value; updateLearn(); });
+$('learnLevel').addEventListener('change', () => { learn.level = $('learnLevel').value; updateLearn(); });
+
+function learnPrompt() {
+  const levels = [S.exchange.level, S.partnerLevel].filter(Boolean);
+  // use the easier of the two levels so nobody is left behind
+  const lv = levels.includes('beginner') ? 'beginner' : levels.includes('intermediate') ? 'intermediate' : 'fluent';
+  const list = LEARN_PROMPTS[lv];
+  return list[Math.floor(Math.random() * list.length)];
+}
+function startExchange(m) {
+  stopExchange();
+  S.exchange = m.exchange || null;
+  S.partnerLevel = m.partnerLevel || null;
+  $('session').classList.toggle('is-exchange', !!S.exchange);
+  $('topicCard').classList.toggle('learn-topic', !!S.exchange);
+  $('wordsCard').hidden = !S.exchange;
+  $('xbar').hidden = !S.exchange;
+  $('topicCard').querySelector('.topic-label').textContent = S.exchange ? 'Practice prompt' : t('icebreaker');
+  if (!S.exchange) return;
+  $('topic').textContent = learnPrompt();
+  const x = S.exchange;
+  addMsg($('msgs'), { who: 'sys', text: `🎓 Language exchange: you're learning ${langName(x.learn)}, they're learning ${langName(x.speak)}. Start in ${langName(x.first)}, then switch after 5 minutes.` });
+  renderWords();
+  xStart = Date.now(); xPhase = -1;
+  exchangeTick();
+  xTimer = setInterval(exchangeTick, 1000);
+}
+function exchangeTick() {
+  const x = S.exchange; if (!x) return;
+  const el2 = Math.floor((Date.now() - xStart) / 1000);
+  const phase = Math.floor(el2 / EXCHANGE_HALF) % 2;
+  const other = x.first === x.speak ? x.learn : x.speak;
+  const now = phase === 0 ? x.first : other, next = phase === 0 ? other : x.first;
+  const left = EXCHANGE_HALF - (el2 % EXCHANGE_HALF);
+  $('xNow').textContent = langName(now);
+  $('xNext').textContent = `${now === x.learn ? 'Your practice time' : 'Help your partner'} · switch to ${langName(next)} in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  $('xFill').style.width = ((el2 % EXCHANGE_HALF) / EXCHANGE_HALF * 100).toFixed(1) + '%';
+  if (phase !== xPhase) {
+    if (xPhase !== -1) {
+      $('xbar').classList.remove('switching'); void $('xbar').offsetWidth; $('xbar').classList.add('switching');
+      addMsg($('msgs'), { who: 'sys', text: `🔁 Switch! Now speak ${langName(now)}.` });
+      $('topic').textContent = learnPrompt();
+      sound('match');
+      if (navigator.vibrate) navigator.vibrate(120);
+    }
+    xPhase = phase;
+  }
+}
+function stopExchange() {
+  clearInterval(xTimer); xTimer = null;
+  if (!S.exchange) return;
+  S.exchange = null; S.partnerLevel = null;
+  $('session').classList.remove('is-exchange');
+  $('topicCard').classList.remove('learn-topic');
+  $('topicCard').querySelector('.topic-label').textContent = t('icebreaker');
+  $('wordsCard').hidden = true; $('xbar').hidden = true;
+}
+
+function renderWords() {
+  const list = $('wordsList'); list.innerHTML = '';
+  for (const w of words.slice(0, 30)) {
+    const li = el('li');
+    li.append(el('b', null, w.w), el('span', null, w.m ? '— ' + w.m : ''));
+    const del = el('button', null, '×'); del.type = 'button'; del.setAttribute('aria-label', 'Remove ' + w.w);
+    del.onclick = () => { words = words.filter((x) => x !== w); store.set('soa-words', words); renderWords(); };
+    li.append(del); list.append(li);
+  }
+  $('wordsCount').textContent = words.length ? `${words.length} saved` : 'None yet';
+}
+$('wordForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const w = $('wordIn').value.trim(); if (!w) { $('wordIn').focus(); return; }
+  words.unshift({ w, m: $('wordMean').value.trim(), lang: S.exchange ? S.exchange.learn : '', ts: Date.now() });
+  words = words.slice(0, 300);
+  store.set('soa-words', words);
+  $('wordIn').value = ''; $('wordMean').value = '';
+  renderWords();
+  toast('Word saved 📒');
+});
+$('msgs').addEventListener('click', (e) => {
+  if (!S.exchange) return;
+  const m = e.target.closest('.msg.them'); if (!m) return;
+  const txt = (m.querySelector('.txt') || m).textContent.trim(); if (!txt) return;
+  $('wordIn').value = txt.slice(0, 60);
+  $('wordMean').focus();
+});
+
+// ================= video calls (test) =================
+// Video is never on at the start: both people must tap Video, and the other person's picture
+// stays blurred until you tap it. Either side can turn it off at any time.
+let camStream = null, videoOn = false, videoSender = null;
+async function getCam() {
+  if (camStream) return camStream;
+  if (FAKE_MIC) { // preview/testing: a moving test picture instead of a real camera
+    const c = document.createElement('canvas'); c.width = 320; c.height = 240;
+    const g = c.getContext('2d'); let f = 0;
+    setInterval(() => { f++; g.fillStyle = `hsl(${f * 3 % 360} 45% 45%)`; g.fillRect(0, 0, 320, 240); g.fillStyle = '#fff'; g.font = 'bold 26px sans-serif'; g.fillText('Test camera', 82, 110); g.font = '16px sans-serif'; g.fillText(me ? me.username || '' : '', 100, 140); }, 100);
+    camStream = c.captureStream(10);
+  } else {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' } });
+  }
+  return camStream;
+}
+async function onVideoStart() {
+  if (!pc || !S.active) return;
+  notice('Starting video…');
+  let s;
+  try { s = await getCam(); } catch { toast('Camera blocked. Allow the camera in your browser to use video.'); send({ type: 'video-stop' }); notice(''); return; }
+  const track = s.getVideoTracks()[0];
+  if (videoSender) await videoSender.replaceTrack(track);
+  else videoSender = pc.addTrack(track, s);
+  showVideo();
+  send({ type: 'video-ready' });
+}
+function showVideo() {
+  videoOn = true;
+  $('vstage').hidden = false; $('vstage').classList.remove('revealed');
+  $('session').classList.add('video-on');
+  $('localVideo').srcObject = camStream;
+  $('videoBtn').classList.remove('on'); $('videoBtn').classList.add('active'); $('videoBtn').disabled = false;
+  $('videoBtn').setAttribute('aria-pressed', 'true'); $('videoBtn').querySelector('b').textContent = 'Stop video';
+  notice('');
+}
+function stopVideo(tell) {
+  const was = videoOn;
+  videoOn = false;
+  if (camStream) { camStream.getTracks().forEach((tr) => tr.stop()); camStream = null; }
+  if (videoSender) videoSender.replaceTrack(null).catch(() => {});
+  $('vstage').hidden = true; $('vstage').classList.remove('revealed');
+  $('session').classList.remove('video-on');
+  $('localVideo').srcObject = null; $('remoteVideo').srcObject = null;
+  $('videoBtn').classList.remove('active', 'on');
+  $('videoBtn').setAttribute('aria-pressed', 'false'); $('videoBtn').querySelector('b').textContent = 'Video';
+  if (tell && was) send({ type: 'video-stop' });
+}
+$('videoBtn').addEventListener('click', async () => {
+  if (videoOn) { stopVideo(true); return; }
+  if (!connected) { toast('Wait until the call is connected.'); return; }
+  try { await getCam(); } catch { toast('Camera blocked. Allow the camera in your browser to use video.'); return; }
+  const accepting = $('videoBtn').classList.contains('on');
+  send({ type: 'video-request' });
+  $('videoBtn').disabled = true;
+  if (!accepting) notice('Asked to turn on video. Waiting for them to agree…');
+  setTimeout(() => { if (!videoOn) $('videoBtn').disabled = false; }, 4000);
+});
+$('vReveal').addEventListener('click', () => $('vstage').classList.add('revealed'));
+// ================= home page: learning buttons =================
+document.querySelectorAll('[data-learn]').forEach((b) => b.addEventListener('click', () => {
+  learn.on = true; $('learnOn').checked = true; updateLearn();
+  openStart('voice');
+  setTimeout(() => $('learnBox').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }), 400);
+}));
+document.querySelectorAll('[data-topic]').forEach((b) => b.addEventListener('click', () => {
+  const k = b.dataset.topic;
+  if (!prefs.interests.includes(k) && prefs.interests.length < 8) prefs.interests.push(k);
+  savePrefs(); renderStatic();
+  toast(`Added to your interests: ${b.textContent.trim()}`);
+  openStart('voice');
+}));
+const HOME_PROMPTS = [
+  'If you could live anywhere, where would you go?', 'What is one tradition from your culture that you love?',
+  'What skill would you like to learn this year, and why?', 'What book, film or song would you recommend to everyone?',
+  'What does a perfect weekend look like for you?', 'What is something you changed your mind about recently?',
+  'If you could have dinner with anyone from history, who would it be?', 'What is a word in your language you wish English had?',
+];
+const DAILY = [
+  ['Speak for five minutes.', 'Pick a language you are learning and talk about your day. Keep it simple, keep it going.'],
+  ['Learn three new words.', 'Ask your partner for three words they use every day, and save them in your notebook.'],
+  ['Tell a short story.', 'Describe a trip, a meal or a funny moment, in the language you are practising.'],
+  ['Ask five questions.', 'Keep the conversation going only with questions. Listen to every answer.'],
+  ['Teach one saying.', 'Share a proverb from your language and explain what it really means.'],
+  ['Describe your home town.', 'Help your partner picture the streets, the food and the people.'],
+  ['Correct each other kindly.', 'Ask your partner to fix one sentence you say, and do the same for them.'],
+];
+const WORDS = [['Hola', 'Spanish · Hello'], ['Merci', 'French · Thank you'], ['Shukran', 'Arabic · Thank you'], ['Obrigado', 'Portuguese · Thank you'],
+  ['Arigatō', 'Japanese · Thank you'], ['Danke', 'German · Thank you'], ['Ciao', 'Italian · Hi / bye'], ['Asante', 'Swahili · Thank you'], ['Salam', 'Arabic · Peace / hello']];
+{
+  const d = Math.floor(Date.now() / 86400000);
+  const [h, p] = DAILY[d % DAILY.length];
+  $('hxChallenge').textContent = h; $('hxChallengeText').textContent = p;
+  const [w, m] = WORDS[d % WORDS.length];
+  $('hxWord').textContent = `Today's word: ${w}`; $('hxWordMean').textContent = m;
+  let last = 0;
+  $('hxNewPrompt').addEventListener('click', () => {
+    let n; do { n = Math.floor(Math.random() * HOME_PROMPTS.length); } while (n === last);
+    last = n; $('hxPrompt').textContent = HOME_PROMPTS[n];
+  });
+}
+
 // ----- full-screen Cloudflare gate -----
 let gateTimer = null;
 function gateMsg(text, cls) {
@@ -1544,7 +1806,7 @@ function closeGate() {
 $('gateRetry').addEventListener('click', () => location.reload());
 
 // ================= start =================
-openGate();
+openGate();renderLearn();
 document.body.classList.add('on-home');
 I18N.apply();
 renderStatic();

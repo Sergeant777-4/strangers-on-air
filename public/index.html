@@ -58,6 +58,7 @@
       <symbol id="i-skip" viewBox="0 0 24 24"><path d="M6 5l9 7-9 7V5ZM18 5v14"/></symbol>
       <symbol id="i-user-off" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 12.5-6.6M3 3l18 18"/></symbol>
       <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol>
+      <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></symbol>
       <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
     </defs>
   </svg>
@@ -85,6 +86,7 @@
       <!-- site menu: How It Works · Safety · FAQ, then Start a call -->
       <div class="nav-center">
         <nav class="tabs lp-nav" id="tabs" aria-label="Main">
+          <button data-scroll-to="languages">Language exchange</button>
           <button data-scroll-to="how">How It Works</button>
           <button data-scroll-to="safety">Safety</button>
           <button data-scroll-to="faq">FAQ</button>
@@ -119,127 +121,180 @@
 
     <main class="app" id="main" tabindex="-1">
       <!-- ============ HOME ============ -->
-      <section id="home" class="screen active lp">
+      <section id="home" class="screen active lp hx">
+        <div class="hx-announce lp-band"><span>New: practise a language with a native speaker.</span> <button type="button" data-learn>Try language exchange</button></div>
+
         <!-- 1 · HERO -->
-        <div class="lp-hero lp-wrap">
-          <div class="lp-hero-text">
-            <p class="lp-eyebrow">Random calls · Free · 18+</p>
-            <h1 class="lp-h1">Talk to a stranger <br />somewhere <br />in the world</h1>
-            <p class="lp-lead">One click puts you in a voice call with a real person in another country. Say hello, stay for a minute or an hour, and move on the second it stops being fun.</p>
-            <ul class="lp-checks">
-              <li><svg class="i" aria-hidden="true"><use href="#i-check-circle"/></svg>No account, no profile</li>
-              <li><svg class="i" aria-hidden="true"><use href="#i-check-circle"/></svg>Works in your browser</li>
-              <li><svg class="i" aria-hidden="true"><use href="#i-check-circle"/></svg>Skip or block in one tap</li>
-            </ul>
+        <div class="hx-hero lp-wrap">
+          <div class="hx-hero-text">
+            <p class="hx-eyebrow">Connection with a purpose</p>
+            <h1 class="hx-h1">Meet the world. <br /><em>Learn together.</em></h1>
+            <p class="hx-lead">Practise a new language, swap ideas and talk to real people in other countries, by voice or text. Every conversation can teach you something.</p>
             <div class="lp-actions">
-              <button class="lp-btn lp-btn-dark" data-start="voice">Start a call</button>
-              <button class="lp-btn lp-btn-outline" data-scroll-to="safety">How we keep it safe</button>
+              <button class="lp-btn lp-btn-dark" data-start="voice">Start a call ↗</button>
+              <button class="lp-btn lp-btn-outline" data-scroll-to="discover">Explore Strangers on Air</button>
             </div>
+            <div class="hx-trust"><span class="hx-faces" aria-hidden="true"><i>👩🏽</i><i>👨🏻</i><i>👩🏻</i><i>👨🏿</i></span><span>One world. Many voices. Free, no account, 18+.</span></div>
           </div>
-          <figure class="lp-photo lp-hero-photo"><img src="img/hero.jpg" alt="A woman with headphones laughing during a call at her desk in the evening" width="654" height="880" /></figure>
+          <div class="hx-visual">
+            <div class="hx-orbit" aria-hidden="true"></div>
+            <figure class="hx-portrait"><img src="img/hero.jpg" alt="A woman with headphones laughing during a call at her desk in the evening" width="654" height="880" /></figure>
+            <div class="hx-float hx-f1" aria-hidden="true"><strong><span class="hx-flag">👋</span>Bonjour !</strong><small>Let's practise French</small></div>
+            <div class="hx-float hx-f2" aria-hidden="true"><strong><span class="hx-dot"></span>New connection</strong><small>Someone is ready to talk</small></div>
+            <div class="hx-float hx-f3" aria-hidden="true"><strong id="hxWord">Today's word: Hola</strong><small id="hxWordMean">Spanish · Hello</small></div>
+          </div>
         </div>
 
-        <!-- 1b · HOW A CALL STARTS -->
-        <section class="lp-how lp-wrap" id="how" aria-labelledby="howTitle">
-          <div class="lp-center">
-            <p class="lp-eyebrow">How it works</p>
-            <h2 class="lp-h2" id="howTitle">From pressing start to saying <br />hello, in about four seconds</h2>
-            <p class="lp-sub">No account, no profile, no form to fill in. Three things happen, and you can leave at any of them.</p>
+        <!-- 2 · DISCOVER -->
+        <section class="hx-section lp-wrap" id="discover" aria-labelledby="discoverTitle">
+          <div class="hx-heading">
+            <p class="hx-eyebrow">Find your way to connect</p>
+            <h2 class="hx-h2" id="discoverTitle">More than a conversation</h2>
+            <p>Whether you want to practise a language, meet someone new or just talk, there's a way in for you.</p>
           </div>
-          <ol class="lp-steps">
-            <li><span class="lp-num">1</span><h3>Allow your microphone</h3><p>Your browser asks once. Nothing is recorded, and there's no camera — calls are voice only.</p></li>
-            <li><span class="lp-num">2</span><h3>You're matched</h3><p>The next person in the queue connects straight away. No browsing, no profiles, nobody deciding whether to accept you.</p></li>
-            <li><span class="lp-num">3</span><h3>Talk, or move on</h3><p>Stay as long as the conversation is good. If it isn't, hit skip and you're already with someone new.</p></li>
+          <div class="hx-cards">
+            <button type="button" class="hx-card hx-feature" data-learn><span class="hx-ico">🌍</span><h3>Language exchange</h3><p>Meet a native speaker of the language you're learning. Half the call in each language.</p><span class="hx-arrow" aria-hidden="true">↗</span></button>
+            <button type="button" class="hx-card" data-start="voice"><span class="hx-ico">🎙️</span><h3>Random voice calls</h3><p>One click and you're talking to someone in another country. Skip any time.</p><span class="hx-arrow" aria-hidden="true">↗</span></button>
+            <button type="button" class="hx-card" data-start="text"><span class="hx-ico">💬</span><h3>Text chat</h3><p>Prefer typing? Chat first, then switch to voice when you both agree.</p><span class="hx-arrow" aria-hidden="true">↗</span></button>
+            <button type="button" class="hx-card" data-scroll-to="learn"><span class="hx-ico">💡</span><h3>Practice prompts</h3><p>Every call opens with a question to answer, matched to your level.</p><span class="hx-arrow" aria-hidden="true">↗</span></button>
+            <button type="button" class="hx-card" data-scroll-to="learn"><span class="hx-ico">📒</span><h3>Word notebook</h3><p>Save new words and their meanings during a call, and keep them for later.</p><span class="hx-arrow" aria-hidden="true">↗</span></button>
+            <button type="button" class="hx-card" data-scroll-to="challenge"><span class="hx-ico">🏆</span><h3>Daily challenge</h3><p>A small speaking challenge each day to help you keep going.</p><span class="hx-arrow" aria-hidden="true">↗</span></button>
+          </div>
+        </section>
+
+        <!-- 3 · LANGUAGE EXCHANGE -->
+        <section class="hx-section hx-language lp-band" id="languages" aria-labelledby="langTitle">
+          <div class="lp-wrap hx-lang-grid">
+            <div>
+              <p class="hx-eyebrow">Speak. Listen. Improve.</p>
+              <h2 class="hx-h2 hx-left" id="langTitle">Find a language partner who helps you grow.</h2>
+              <p class="hx-copy">Choose the language you speak and the one you're learning. We pair you with someone whose languages are the mirror of yours, so you both get to practise.</p>
+              <ul class="hx-points">
+                <li><span class="hx-check" aria-hidden="true">✓</span>Matched by the language you speak and the one you're learning.</li>
+                <li><span class="hx-check" aria-hidden="true">✓</span>Choose your level: beginner, intermediate or almost fluent.</li>
+                <li><span class="hx-check" aria-hidden="true">✓</span>A timer tells you when to switch languages, and a notebook keeps your new words.</li>
+              </ul>
+              <button class="lp-btn lp-btn-dark" data-learn>Find my language partner ↗</button>
+            </div>
+            <div class="hx-panel">
+              <div class="hx-panel-top"><h3>How partners are paired</h3><span class="hx-tag">Examples</span></div>
+              <div class="hx-pair"><span class="hx-pic" aria-hidden="true">👩🏻</span><div class="hx-info"><strong>Spanish speaker ↔ English speaker</strong><small>Each is learning the other's language</small><div class="hx-pills"><span>Spanish · native</span><span>English · intermediate</span></div></div><span class="hx-fit">Good match</span></div>
+              <div class="hx-pair"><span class="hx-pic" aria-hidden="true">👨🏽</span><div class="hx-info"><strong>English speaker ↔ French speaker</strong><small>5 minutes in English, then 5 in French</small><div class="hx-pills"><span>English · native</span><span>French · beginner</span></div></div><span class="hx-fit">Good match</span></div>
+              <div class="hx-pair"><span class="hx-pic" aria-hidden="true">👩🏾</span><div class="hx-info"><strong>Arabic speaker ↔ French speaker</strong><small>Prompts match the easier of the two levels</small><div class="hx-pills"><span>Arabic · native</span><span>French · almost fluent</span></div></div><span class="hx-fit">Good match</span></div>
+              <button class="lp-btn lp-btn-dark" data-learn>Set my languages</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4 · LEARN EVERY DAY -->
+        <section class="hx-section lp-wrap" id="learn" aria-labelledby="learnTitle">
+          <div class="hx-heading">
+            <p class="hx-eyebrow">Make progress every day</p>
+            <h2 class="hx-h2" id="learnTitle">Small activities. Real progress.</h2>
+            <p>Learning doesn't have to feel like a classroom. Start with a question, a topic or a five-minute conversation.</p>
+          </div>
+          <div class="hx-challenges" id="challenge">
+            <div class="hx-challenge hx-daily">
+              <p class="hx-mini">Today's challenge</p>
+              <h3 id="hxChallenge">Speak for five minutes.</h3>
+              <p id="hxChallengeText">Pick a language you're learning and talk about your day. Keep it simple, keep it going.</p>
+              <button class="lp-btn lp-btn-light" data-learn>Take the challenge ↗</button>
+              <span class="hx-deco" aria-hidden="true">🎙️</span>
+            </div>
+            <div class="hx-challenge hx-topic">
+              <p class="hx-mini">Conversation starter</p>
+              <h3 id="hxPrompt" aria-live="polite">If you could live anywhere, where would you go?</h3>
+              <p>Share your answer, explain why, and find out how someone else sees the world.</p>
+              <button class="lp-btn lp-btn-dark" id="hxNewPrompt" type="button">Get another topic ↻</button>
+              <span class="hx-deco" aria-hidden="true">💬</span>
+            </div>
+          </div>
+          <div class="hx-subjects" aria-label="Talk about">
+            <button type="button" data-topic="english">🗣️ Languages</button>
+            <button type="button" data-topic="study">📚 Study</button>
+            <button type="button" data-topic="tech">💻 Technology</button>
+            <button type="button" data-topic="art">🎨 Arts and culture</button>
+            <button type="button" data-topic="travel">✈️ Travel</button>
+            <button type="button" data-topic="books">📖 Books</button>
+            <button type="button" data-topic="deep">🌌 Deep talk</button>
+          </div>
+        </section>
+
+        <!-- 5 · HOW IT WORKS -->
+        <section class="hx-section lp-wrap" id="how" aria-labelledby="howTitle">
+          <div class="hx-heading">
+            <p class="hx-eyebrow">Getting started is simple</p>
+            <h2 class="hx-h2" id="howTitle">Your next conversation is three steps away.</h2>
+            <p>No account and no form to fill in. You can leave at any step.</p>
+          </div>
+          <ol class="hx-steps">
+            <li><span class="hx-num">01</span><h3>Choose how to talk</h3><p>Voice or text, a random stranger or a language partner. Add interests if you like.</p></li>
+            <li><span class="hx-num">02</span><h3>Get matched</h3><p>Allow your microphone and the next free person connects in seconds. Nothing is recorded.</p></li>
+            <li><span class="hx-num">03</span><h3>Learn by talking</h3><p>Follow the prompt, save useful words, and skip whenever the conversation isn't for you.</p></li>
           </ol>
         </section>
 
-        <!-- 2 · WHY DIFFERENT + SAFETY -->
-        <section class="lp-band lp-mauve" id="different" aria-labelledby="diffTitle">
-          <div class="lp-wrap">
-            <div class="lp-split">
-              <div>
-                <p class="lp-eyebrow">Why this one's different</p>
-                <h2 class="lp-h2 lp-left" id="diffTitle">Random chat has a reputation. Here's what stops this one going the same way.</h2>
-                <p class="lp-small">Skip, block and report sit on the call screen itself, so you're never more than one tap from out of a conversation.</p>
-              </div>
-              <ul class="lp-features">
-                <li><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><h3>Voice or text, your choice</h3><p>Some people want to talk; some want to type at 2am. Pick before you start, and switch a text chat to voice when you both agree.</p></li>
-                <li><svg class="i" aria-hidden="true"><use href="#i-skip"/></svg><h3>Skip without explaining</h3><p>No goodbye, no apology needed. One tap ends the call for both of you and puts you in front of someone new.</p></li>
-                <li><svg class="i" aria-hidden="true"><use href="#i-user-off"/></svg><h3>No account, no profile</h3><p>Nothing to sign up for and no bio to write. Open the page, allow the microphone, and you're talking to someone.</p></li>
+        <!-- 6 · SAFETY -->
+        <section class="hx-section hx-safety lp-band" id="safety" aria-labelledby="safetyHomeTitle">
+          <div class="lp-wrap hx-lang-grid">
+            <figure class="lp-photo hx-safety-photo"><img src="img/safety.jpg" alt="A person with headphones typing on a laptop at night" width="656" height="504" loading="lazy" /></figure>
+            <div>
+              <p class="hx-eyebrow">Safety and control</p>
+              <h2 class="hx-h2 hx-left" id="safetyHomeTitle">End a bad call before it turns into a story.</h2>
+              <p class="hx-copy">Report, block and skip sit on the call screen, so none of them takes more than a tap. Phone numbers, emails and links are hidden automatically.</p>
+              <ul class="hx-points">
+                <li><span class="hx-check" aria-hidden="true">✓</span>Blocking removes someone from your queue for good.</li>
+                <li><span class="hx-check" aria-hidden="true">✓</span>18+ only, with the same rules for everyone on the call.</li>
+                <li><span class="hx-check" aria-hidden="true">✓</span>Messages are checked by automatic and AI moderation.</li>
               </ul>
-            </div>
-
-            <div class="lp-split lp-safety" id="safety">
-              <figure class="lp-photo"><img src="img/safety.jpg" alt="A person with headphones typing on a laptop at night" width="656" height="504" loading="lazy" /></figure>
-              <div>
-                <p class="lp-eyebrow">Safety and control</p>
-                <h2 class="lp-h2 lp-left">End a bad call before <br />it turns into a story</h2>
-                <p class="lp-small">Report, block and skip sit on the same screen as the call, so none of them takes more than a tap. Phone numbers, emails and links are hidden automatically, and blocking someone means you're never matched with them again.</p>
-                <ul class="lp-mini">
-                  <li><svg class="i" aria-hidden="true"><use href="#i-ban"/></svg>Blocking removes someone from your queue for good</li>
-                  <li><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>18+ only, with the same rules for everyone on the call</li>
-                  <li><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg>Messages are checked by automatic and AI moderation</li>
-                </ul>
-                <button class="lp-btn lp-btn-outline" id="lpRules">Read the safety rules</button>
-              </div>
+              <button class="lp-btn lp-btn-outline" id="lpRules">Read the safety rules</button>
             </div>
           </div>
         </section>
 
-        <!-- 3 · MIDNIGHT BAND -->
-        <section class="lp-band lp-brown lp-midnight" aria-label="Start a call">
-          <h2 class="lp-h2 lp-light">It's past midnight somewhere. <br />Someone's awake.</h2>
-          <button class="lp-btn lp-btn-light" data-start="voice">Start a call</button>
-        </section>
-
-        <!-- 4 · FAQ -->
+        <!-- 7 · FAQ -->
         <section class="lp-faq lp-wrap" id="faq" aria-labelledby="faqTitle">
-          <div class="lp-center">
-            <p class="lp-eyebrow">Before your first call</p>
-            <h2 class="lp-h2" id="faqTitle">The things people ask <br />before their first call</h2>
+          <div class="hx-heading">
+            <p class="hx-eyebrow">Before your first call</p>
+            <h2 class="hx-h2" id="faqTitle">Questions people ask first</h2>
           </div>
           <div class="lp-faq-list">
-            <details open><summary>Is it actually free?</summary><p>Yes. Calls cost nothing and there's no account or credit to buy. The tradeoff is that everyone else is using it too, so not every conversation will be a good one.</p></details>
-            <details open><summary>Do I need to sign up?</summary><p>No. You can start a call without an account, and there's no profile for anyone to look up afterwards.</p></details>
-            <details open><summary>Can the other person see me?</summary><p>No. Calls are voice only — there's no camera. You appear with a nickname, and contact details are hidden in chats with strangers.</p></details>
-            <details open><summary>What happens when I skip?</summary><p>The call ends for both people straight away. Neither side keeps the conversation, and you're matched with someone new the moment you press start again.</p></details>
-            <details open><summary>What do you do about people who break the rules?</summary><p>Reports are saved for review and the person is blocked from your queue. Messages that break the rules are removed automatically, and repeat offenders are paused.</p></details>
-            <details open><summary>Can I choose the country or the language?</summary><p>Yes. Open Filters before you start to pick a language, interests, countries to match with — or countries to leave out.</p></details>
+            <details open><summary>Is it actually free?</summary><p>Yes. Calls cost nothing and there's no account or credit to buy.</p></details>
+            <details><summary>Do I need to sign up?</summary><p>No. You can start a call without an account, and there's no profile for anyone to look up afterwards.</p></details>
+            <details><summary>How does language exchange work?</summary><p>Turn on Language exchange on the start page and choose the language you speak and the one you're learning. You're paired with someone who's the mirror of you. Calls last 10 minutes: 5 in each language.</p></details>
+            <details><summary>Can the other person see me?</summary><p>Not unless you both agree. Every call starts with voice only. Video turns on only if you both tap Video, and you can stop it at any time. You appear with a nickname, and contact details are hidden in chats with strangers.</p></details>
+            <details><summary>What happens when I skip?</summary><p>The call ends for both people straight away, and you're matched with someone new when you press start again.</p></details>
+            <details><summary>What do you do about people who break the rules?</summary><p>Reports are saved for review and the person is blocked from your queue. Messages that break the rules are removed automatically, and repeat offenders are paused.</p></details>
           </div>
         </section>
 
-        <!-- 5 · BIG CTA CARD -->
-        <section class="lp-wrap lp-cta-wrap" aria-labelledby="ctaTitle">
-          <div class="lp-cta">
-            <img src="img/cta.jpg" alt="A young man laughing on a video call from his bed at night" width="1056" height="590" loading="lazy" />
-            <div class="lp-cta-body">
-              <p class="lp-eyebrow lp-light">Free · No account · 18+</p>
-              <h2 class="lp-h2 lp-left lp-light" id="ctaTitle">Nobody to talk to tonight? <br />Fix that in one click.</h2>
-              <p class="lp-small lp-light">Press start and the next person who's free picks up. If the conversation isn't for you, skip it and try another.</p>
-              <button class="lp-btn lp-btn-light" data-start="voice">Start a call</button>
-            </div>
+        <!-- 8 · CTA -->
+        <section class="lp-wrap hx-cta-wrap" aria-labelledby="ctaTitle">
+          <div class="hx-cta">
+            <h2 class="hx-h2" id="ctaTitle">The world is full of people <br />you can learn from.</h2>
+            <p>Start a conversation, hear a different point of view, and make your next connection count.</p>
+            <div class="lp-actions hx-center"><button class="lp-btn lp-btn-light" data-start="voice">Start a call ↗</button><button class="lp-btn hx-btn-ghost" data-learn>Language exchange</button></div>
           </div>
         </section>
 
-        <!-- 6 · FOOTER -->
-        <footer class="lp-footer">
+        <!-- 9 · FOOTER -->
+        <footer class="hx-footer lp-band">
           <div class="lp-wrap">
-            <button class="lp-footer-logo" data-go="home" aria-label="Strangers on Air — home"><img src="logo-mark.svg" width="34" height="34" alt="" /><span>Strangers on Air</span></button>
-            <nav class="lp-footer-links" aria-label="Footer">
-              <button data-scroll-to="how">How It Works</button>
-              <button data-scroll-to="safety">Safety</button>
-              <button data-scroll-to="faq">FAQ</button>
-              <button data-go="about">About</button>
-              <button data-go="contact">Contact</button>
-              <button data-go="blog">Blog</button>
-            </nav>
-            <nav class="legal-links" aria-label="Legal"><button data-go="terms">Terms of Use</button><button data-go="privacy">Privacy Policy</button><button data-go="safetyinfo">Safety centre</button></nav>
-            <hr />
-            <p class="lp-copy">Strangers on Air. All rights reserved. · <span id="year"></span> · 18+ only</p>
+            <div class="hx-foot-top">
+              <div>
+                <button class="lp-footer-logo" data-go="home" aria-label="Strangers on Air — home"><img src="logo-mark.svg" width="34" height="34" alt="" /><span>Strangers on Air</span></button>
+                <p class="hx-foot-about">A place to meet people, practise languages and learn together. Meet the world. Learn together.</p>
+              </div>
+              <nav class="hx-foot-links" aria-label="Footer">
+                <div><strong>Explore</strong><button data-scroll-to="discover">Discover</button><button data-scroll-to="languages">Language exchange</button><button data-scroll-to="learn">Daily challenge</button><button data-scroll-to="how">How it works</button></div>
+                <div><strong>Strangers on Air</strong><button data-go="about">About</button><button data-scroll-to="safety">Safety</button><button data-go="contact">Contact</button><button data-go="blog">Blog</button></div>
+                <div><strong>Help and legal</strong><button data-scroll-to="faq">FAQ</button><button data-go="safetyinfo">Safety centre</button><button data-go="privacy">Privacy Policy</button><button data-go="terms">Terms of Use</button></div>
+              </nav>
+            </div>
+            <div class="hx-copyright"><span>© <span id="year"></span> Strangers on Air. All rights reserved. · 18+ only</span><span>Built for curiosity, connection and learning.</span></div>
           </div>
         </footer>
       </section>
-
       <!-- ============ START: security check, 18+, then voice or text ============ -->
       <section id="start" class="screen page start-page" aria-labelledby="startTitle">
         <div class="page-hero">
@@ -268,6 +323,23 @@
             <p class="age-msg" id="ageMsg" role="alert" hidden></p>
           </div>
           <label class="check big-check"><input type="checkbox" id="adult" /> <span>I agree to the <button type="button" class="link inline" data-go="terms">Terms of Use</button> and <button type="button" class="link inline" data-go="privacy">Privacy Policy</button>, and I'll follow the <button type="button" class="link inline" id="rulesLink" data-i18n="rules">rules</button>.</span></label>
+
+          <div class="learn-box" id="learnBox">
+            <label class="learn-toggle">
+              <input type="checkbox" id="learnOn" />
+              <span class="learn-icon" aria-hidden="true">🎓</span>
+              <span class="learn-text"><b>Language exchange</b><small>Meet a native speaker of the language you're learning. You help them with yours.</small></span>
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+            <div class="learn-fields" id="learnFields" hidden>
+              <div class="field"><label for="learnSpeak">I speak</label><select id="learnSpeak"></select></div>
+              <div class="field"><label for="learnWant">I'm learning</label><select id="learnWant"></select></div>
+              <div class="field"><label for="learnLevel">My level</label>
+                <select id="learnLevel"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="fluent">Almost fluent</option></select>
+              </div>
+              <p class="fine learn-note" id="learnNote"></p>
+            </div>
+          </div>
 
           <div class="start-btns">
             <button id="startVoice" class="btn btn-primary btn-3d" disabled><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span data-i18n="startVoice">Start voice chat</span></button>
@@ -619,6 +691,12 @@
                 </div>
                 <div class="badge-muted" id="partnerMuted" hidden>🔇</div>
               </div>
+              <div class="vstage" id="vstage" hidden>
+                <video id="remoteVideo" autoplay playsinline muted></video>
+                <button type="button" class="vreveal" id="vReveal"><svg class="i" aria-hidden="true"><use href="#i-video"/></svg><b>Tap to show their video</b><small>Hidden first, for your safety</small></button>
+                <video id="localVideo" autoplay playsinline muted aria-label="Your camera"></video>
+                <div class="vtag">Video · test</div>
+              </div>
             </div>
 
             <div class="who">
@@ -633,10 +711,16 @@
               <span class="quality" id="quality" hidden><span class="q-dot"></span><span id="qualityText">—</span></span>
             </div>
             <div class="common" id="common"></div>
+            <div class="xbar" id="xbar" hidden>
+              <div class="xbar-now"><span class="xbar-label">Now speaking</span> <b id="xNow"></b></div>
+              <div class="xbar-next" id="xNext"></div>
+              <div class="xbar-track"><i id="xFill"></i></div>
+            </div>
             <div class="notice" id="notice" role="status"></div>
 
             <div class="toolbar" id="toolbar">
               <button class="ctl" id="muteBtn" data-voice aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><b data-i18n="mute">Mute</b><i class="lvl" id="myLevel"></i></button>
+              <button class="ctl" id="videoBtn" data-voice aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-video"/></svg><b>Video</b></button>
               <button class="ctl" id="extendBtn" data-voice data-random><svg class="i" aria-hidden="true"><use href="#i-timer"/></svg><b>+3 min</b></button>
               <button class="ctl" id="voiceBtn" data-text><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg><b data-i18n="toVoice">Voice</b></button>
               <button class="ctl" id="friendBtn" data-random><svg class="i" aria-hidden="true"><use href="#i-user-plus"/></svg><b data-i18n="addFriend">Add friend</b></button>
@@ -673,6 +757,22 @@
               <div class="topic-label" data-i18n="icebreaker">Icebreaker</div>
               <div class="topic-text" id="topic">—</div>
               <button class="link shuffle" id="shuffle"><svg class="i sm" aria-hidden="true"><use href="#i-shuffle"/></svg><span data-i18n="another">Another one</span></button>
+            </div>
+
+            <div class="words" id="wordsCard" hidden>
+              <div class="words-head">
+                <span class="words-title">📒 My new words</span>
+                <span class="fine" id="wordsCount"></span>
+              </div>
+              <form class="words-form" id="wordForm">
+                <label for="wordIn" class="sr-only">New word</label>
+                <input id="wordIn" maxlength="60" autocomplete="off" placeholder="Word or phrase" />
+                <label for="wordMean" class="sr-only">Meaning</label>
+                <input id="wordMean" maxlength="80" autocomplete="off" placeholder="Meaning" />
+                <button class="btn btn-primary">Save</button>
+              </form>
+              <ul class="words-list" id="wordsList"></ul>
+              <p class="fine">Tip: tap any message from your partner to save it here.</p>
             </div>
 
             <div class="game-panel" id="gamePanel" hidden>
