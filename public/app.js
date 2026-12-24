@@ -1734,6 +1734,7 @@ $('videoBtn').addEventListener('click', async () => {
   if (!accepting) notice('Asked to turn on video. Waiting for them to agree…');
   setTimeout(() => { if (!videoOn) $('videoBtn').disabled = false; }, 4000);
 });
+$('vReport').addEventListener('click', () => $('reportBtn').click()); // always in reach while video is on
 $('vReveal').addEventListener('click', () => $('vstage').classList.add('revealed'));
 // ================= home page: learning buttons =================
 document.querySelectorAll('[data-learn]').forEach((b) => b.addEventListener('click', () => {

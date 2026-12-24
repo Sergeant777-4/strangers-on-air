@@ -1479,6 +1479,9 @@ dialog.img-view img { display: block; max-width: min(92vw, 1100px); max-height: 
 .vstage.revealed .vreveal { display: none; }
 #localVideo { position: absolute; z-index: 3; right: 10px; bottom: 10px; width: 30%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; border: 2px solid #fff; background: #000; transform: scaleX(-1); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 .vtag { position: absolute; z-index: 3; left: 10px; top: 10px; padding: 4px 9px; border-radius: 99px; background: rgba(0,0,0,.5); color: #fff; font-size: 11px; font-weight: 600; }
+.vreport { position: absolute; z-index: 4; right: 8px; top: 8px; display: flex; align-items: center; gap: 5px; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 99px; background: #b3261e; color: #fff; font: 600 13px/1 var(--font-lp); cursor: pointer; }
+.vreport .i { width: 15px; height: 15px; }
+.vreport:focus-visible { outline: 3px solid #fff; outline-offset: -4px; }
 #videoBtn.on { animation: vask 1s ease-in-out infinite; border-color: var(--accent); }
 #videoBtn.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 @keyframes vask { 50% { box-shadow: 0 0 0 4px var(--accent-soft); } }

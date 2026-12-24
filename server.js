@@ -54,7 +54,7 @@ async function verifyTurnstile(token, ip) {
 
 // ---------- legal & safety settings ----------
 // Bump TERMS_VERSION whenever the Terms or Privacy Policy change: everyone is asked to accept again.
-const TERMS_VERSION = '2026-12-05';
+const TERMS_VERSION = '2026-12-24';
 const LEGAL = {
   operator: cfg('OPERATOR_NAME', 'operatorName') || '',     // who runs the site (person or company)
   email: cfg('CONTACT_EMAIL', 'contactEmail') || '',        // safety / legal / law-enforcement contact
