@@ -1465,11 +1465,21 @@ dialog.img-view img { display: block; max-width: min(92vw, 1100px); max-height: 
 #session.video-on .ring-wrap { display: none; }
 #session.video-on .stage { align-self: stretch; width: 100%; flex: none; } /* without a width the video area collapses to 0 */
 /* computer: the call pane scrolls when video is on, so keep Call / End call always in view */
-@media (min-width: 901px) {
+@media (min-width: 861px) {
   #session.video-on .call-pane { padding-bottom: 0; }
   #session.video-on .call-pane .bottom { position: sticky; bottom: 0; z-index: 5; align-self: stretch; justify-content: center; padding: 10px 0 14px; background: var(--card); border-top: 1px solid var(--line); }
   #session.video-on .vstage { max-width: 290px; }
 }
+/* phone: the page scrolls, so Call / End call stay just above the bottom menu while video is on */
+@media (max-width: 860px) {
+  #session.video-on .call-pane { overflow: visible; padding-bottom: 0; }
+  #session.video-on .vstage { max-width: min(360px, 44vh); }
+  #session.video-on .call-pane .bottom { position: sticky; bottom: 0; z-index: 5; width: auto; align-self: stretch; margin: 4px -14px 0; padding: 8px 0; gap: 28px; background: var(--card); border-top: 1px solid var(--line); border-radius: 0 0 14px 14px; }
+  #session.video-on .ca { flex-direction: row; gap: 10px; }
+  #session.video-on .call-btn, #session.video-on .ca-wave { width: 48px; height: 48px; }
+  #session.video-on .ca-wave { left: 0; margin-left: 0; }
+}
+@media (max-width: 760px) { #session.video-on .call-pane .bottom { bottom: calc(65px + env(safe-area-inset-bottom)); } } /* height of the bottom menu */
 #remoteVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(26px) brightness(.7); transform: scale(1.1); transition: filter var(--dur-3) var(--ease), transform var(--dur-3) var(--ease); }
 .vstage.revealed #remoteVideo { filter: none; transform: none; }
 .vreveal { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; color: #fff; background: rgba(20,14,14,.35); border: 0; font: inherit; cursor: pointer; }
